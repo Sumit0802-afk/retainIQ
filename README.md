@@ -17,6 +17,8 @@ Customer Intelligence & Retention Engine for SaaS businesses.
 docker compose -f infra/docker-compose.yml up -d
 ```
 
+The database uses port 15432 on your computer, so it doesn't clash with a PostgreSQL that is already installed.
+
 ### 2. Backend
 ```bash
 cd backend
