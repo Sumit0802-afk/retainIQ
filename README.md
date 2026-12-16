@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # RetainIQ
 
 Customer Intelligence & Retention Engine for SaaS businesses.
@@ -45,3 +46,6 @@ python scripts/generate_synthetic_data.py --customers 100000 --seed 42
 ```
 
 Generated data is synthetic and must not be represented as real customer data.
+=======
+# retainIQ
+>>>>>>> 034492aa08a3dbb074cf0a60ce6034faaa76de11
