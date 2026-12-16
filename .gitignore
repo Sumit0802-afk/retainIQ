@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+*.joblib
+*.pkl
+
+# Data and model artifacts
+ml/data/raw/*
+ml/data/processed/*
+ml/data/synthetic/*
+!ml/data/**/.gitkeep
+ml/artifacts/*
+!ml/artifacts/.gitkeep
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+frontend/.env.local
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

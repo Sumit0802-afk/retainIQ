@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: retainiq-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: retainiq
+      POSTGRES_PASSWORD: local_dev_password
+      POSTGRES_DB: retainiq
+    ports:
+      - "5432:5432"
+    volumes:
+      - retainiq_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U retainiq -d retainiq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  retainiq_data:
