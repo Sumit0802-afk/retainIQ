@@ -1,0 +1,184 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Brand palette: #272C39 background, #7269E3 purple, #A783A6 mauve, #98DEE3 accent.
+ * Slate is the default. Every other shade is stepped from those four.
+ */
+:root,
+[data-theme="slate"] {
+  color-scheme: dark;
+  --background: #1c202a;
+  --sidebar: #181b24;
+  --card: #272c39;
+  --raised: #313747;
+  --border: #363d4d;
+  --border-strong: #4a5369;
+  --foreground: #edeff5;
+  --muted-foreground: #b0b7c8;
+  --subtle: #9aa2b6;
+  --primary: #7269e3;
+  --primary-solid: #675dd9;
+  --primary-solid-hover: #766dea;
+  --primary-text: #b3adf8;
+  --primary-soft: #7269e32b;
+  --mauve: #a783a6;
+  --accent: #98dee3;
+  --good: #86d9ad;
+  --warning: #e9bd7c;
+  --serious: #efa27d;
+  --critical: #f29292;
+  --chart-1: #7269e3;
+  --chart-2: #98dee3;
+  --chart-3: #a783a6;
+  --overlay: #0c0e14b8;
+  --shadow: 0 12px 32px #0a0c1266;
+}
+
+[data-theme="midnight"] {
+  --background: #0c0e16;
+  --sidebar: #090b12;
+  --card: #141723;
+  --raised: #1f2333;
+  --border: #262b3c;
+  --border-strong: #3c4359;
+  --muted-foreground: #a9b0c3;
+  --subtle: #8d95aa;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #f3f4f8;
+  --sidebar: #ffffff;
+  --card: #ffffff;
+  --raised: #eceef4;
+  --border: #dcdfe8;
+  --border-strong: #b6bccb;
+  --foreground: #1f2330;
+  --muted-foreground: #525a6c;
+  --subtle: #636b7e;
+  --primary: #5f55d6;
+  --primary-solid: #5f55d6;
+  --primary-solid-hover: #5046c4;
+  --primary-text: #5046c4;
+  --primary-soft: #5f55d61a;
+  --mauve: #8f5c8d;
+  --accent: #1f7a82;
+  --good: #1c7547;
+  --warning: #865409;
+  --serious: #a8441a;
+  --critical: #b63333;
+  --chart-1: #5f55d6;
+  --chart-2: #2f979f;
+  --chart-3: #8f5c8d;
+  --overlay: #1f233066;
+  --shadow: 0 12px 32px #1f233026;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-raised: var(--raised);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
+  --color-primary: var(--primary);
+  --color-primary-solid: var(--primary-solid);
+  --color-primary-solid-hover: var(--primary-solid-hover);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-mauve: var(--mauve);
+  --color-accent: var(--accent);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-serious: var(--serious);
+  --color-critical: var(--critical);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-overlay: var(--overlay);
+  --font-sans: "Anek Latin Variable", "Segoe UI", system-ui, sans-serif;
+  --shadow-float: var(--shadow);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="menuitem"],
+  [role="option"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary-text);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@utility tabular {
+  font-feature-settings: "tnum";
+}
+
+@utility scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* Recharts focuses its wrapper on click. Keyboard focus keeps its outline. */
+.recharts-wrapper :focus:not(:focus-visible) {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  [data-print="hide"] {
+    display: none !important;
+  }
+
+  [data-print="page"] {
+    padding: 0 !important;
+  }
+}

@@ -1,0 +1,31 @@
+import type { Report } from "@/types";
+
+function save(name: string, type: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function csvCell(value: string | number) {
+  let text = String(value);
+  // Stop spreadsheets from running text cells as formulas.
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+export function toCsv(columns: { key: string; label: string }[], rows: Record<string, string | number>[]) {
+  const lines = [columns.map((c) => csvCell(c.label)), ...rows.map((row) => columns.map((c) => csvCell(row[c.key] ?? "")))];
+  // The byte order mark makes Excel read the file as UTF-8.
+  return `﻿${lines.map((line) => line.join(",")).join("\r\n")}`;
+}
+
+export function downloadReport(report: Report, format: "csv" | "json", keys: string[]) {
+  const columns = report.columns.filter((c) => keys.includes(c.key));
+  const name = `retainiq-sample-${report.id}-report.${format}`;
+  if (format === "csv") return save(name, "text/csv;charset=utf-8", toCsv(columns, report.rows));
+  const rows = report.rows.map((row) => Object.fromEntries(columns.map((c) => [c.key, row[c.key]])));
+  save(name, "application/json", JSON.stringify({ report: report.name, period: report.period, sampleData: true, rows }, null, 2));
+}
