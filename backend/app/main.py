@@ -1,10 +1,11 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from app.api.v1 import router
 from app.core.config import settings
@@ -40,3 +41,10 @@ app.add_middleware(
 )
 
 app.include_router(router)
+
+
+@app.exception_handler(OperationalError)
+async def database_unreachable(_: Request, error: OperationalError):
+    """A clear message instead of a bare 500 when PostgreSQL is stopped."""
+    logging.getLogger("uvicorn.error").warning("Can't reach PostgreSQL: %s", error.orig)
+    return JSONResponse(status_code=503, content={"detail": "The database can't be reached. Start Docker Desktop, then try again."})

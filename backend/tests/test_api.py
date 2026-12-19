@@ -224,3 +224,21 @@ def test_formats_match_the_frontend():
     assert format_currency(320000) == "₹3.2L"
     assert format_currency(14500000) == "₹1.45Cr"
     assert format_currency(-2000) == "-₹2,000"
+
+
+def test_stopped_database_gives_a_clear_message():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session as OrmSession
+
+    engine = create_engine("postgresql+psycopg://nobody:x@127.0.0.1:1/none", connect_args={"connect_timeout": 1})
+
+    def unreachable():
+        with OrmSession(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_db] = unreachable
+    try:
+        response = TestClient(app).get("/api/v1/campaigns")
+    finally:
+        app.dependency_overrides.clear()
+    assert response.status_code == 503 and "Docker" in response.json()["detail"]
