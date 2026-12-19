@@ -9,7 +9,7 @@ import re
 from app.services.analytics import Metrics
 from app.services.formatting import RISK_LABELS, format_currency, format_date, format_number, format_percent
 
-HELP = "I can answer questions about churn, at-risk customers, LTV, revenue, segments and campaigns. You can also type a customer's full name to see their risk."
+HELP = "I can answer questions about leaving risk, at-risk customers, LTV, revenue, segments and campaigns. You can also type a customer's full name to see their risk."
 
 
 def _risk_table(rows) -> dict:
@@ -32,7 +32,7 @@ def answer(question: str, metrics: Metrics, campaigns: list[dict]) -> dict:
         second = f", then {drivers[1]['label'].lower()}" if len(drivers) > 1 and drivers[1]["label"] != "Base rate" else ""
         others = f" {len(named) - 1} other customers have the same name." if len(named) > 1 else ""
         return {
-            "text": f"{person.name} at {person.company} has a churn risk of {format_percent(person.churn_probability, 0)} ({RISK_LABELS[person.risk_band].lower()}). "
+            "text": f"{person.name} at {person.company} has a leaving risk of {format_percent(person.churn_probability, 0)} ({RISK_LABELS[person.risk_band].lower()}). "
                     f"The biggest factor is {first}{second}. Their LTV is {format_currency(person.ltv)}.{others}",
             "links": link,
         }
@@ -67,7 +67,7 @@ def answer(question: str, metrics: Metrics, campaigns: list[dict]) -> dict:
             "text": f"Among the {format_number(risk['at_risk_customers'])} customers at risk, {names[0]} adds the most to the score. The main factors are {listed}. "
                     "These are factors in the score, not proven causes.",
             "table": {"columns": ["Factor", "Customers", "Avg. points"], "rows": [[d["label"], format_number(d["customers"]), f"{d['average_points'] * 100:.0f}"] for d in drivers]},
-            "links": [{"label": "Open churn intelligence", "href": "/churn"}],
+            "links": [{"label": "Open leaving risk", "href": "/churn"}],
         }
 
     if has("ltv", "lifetime", "forecast", "value"):
@@ -81,7 +81,7 @@ def answer(question: str, metrics: Metrics, campaigns: list[dict]) -> dict:
     if has("risk", "churn", "leaving", "cancel"):
         at_risk = sorted(metrics.at_risk, key=lambda c: -c.churn_probability)
         return {
-            "text": f"{format_number(len(at_risk))} customers have a churn risk of 35% or more. Together they pay {format_currency(sum(c.mrr for c in at_risk))} a month. These five are the most likely to leave.",
+            "text": f"{format_number(len(at_risk))} customers have a leaving risk of 35% or more. Together they pay {format_currency(sum(c.mrr for c in at_risk))} a month. These five are the most likely to leave.",
             "table": _risk_table(at_risk[:5]),
             "links": [{"label": "View at-risk customers", "href": "/customers?segment=at-risk"}],
         }

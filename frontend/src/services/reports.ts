@@ -19,7 +19,7 @@ function build(id: ReportId, range: DateRange): Report {
       summary: [
         { label: "Customers", value: formatNumber(customers.value) },
         { label: "Monthly revenue", value: formatCurrency(revenue.value) },
-        { label: "Monthly churn", value: formatPercent(churn.value) },
+        { label: "Monthly leaving rate", value: formatPercent(churn.value) },
         { label: "Average LTV", value: formatCurrency(ltv.value) },
       ],
       chartTitle: "Customers over time", chartFormat: "number",
@@ -36,9 +36,9 @@ function build(id: ReportId, range: DateRange): Report {
   if (id === "churn") {
     const churn = metrics.churn(range);
     return {
-      id, name: "Churn report", description: "Cancellations in the period and who is at risk now.", period,
+      id, name: "Leaving risk report", description: "Cancellations in the period and who is at risk now.", period,
       summary: [
-        { label: "Monthly churn", value: formatPercent(churn.churnRate) },
+        { label: "Monthly leaving rate", value: formatPercent(churn.churnRate) },
         { label: "Cancelled", value: formatNumber(churn.churned) },
         { label: "Monthly revenue lost", value: formatCurrency(churn.mrrLost) },
         { label: "At risk now", value: formatNumber(churn.atRiskCustomers) },
@@ -47,7 +47,7 @@ function build(id: ReportId, range: DateRange): Report {
       chart: timeline.map((p) => ({ label: p.label, value: p.churned })),
       columns: [
         { key: "id", label: "Customer ID", numeric: false }, { key: "name", label: "Customer", numeric: false }, { key: "plan", label: "Plan", numeric: false },
-        { key: "risk", label: "Churn risk (%)", numeric: true }, { key: "band", label: "Risk level", numeric: false }, { key: "mrr", label: "Monthly revenue (INR)", numeric: true },
+        { key: "risk", label: "Leaving risk (%)", numeric: true }, { key: "band", label: "Risk level", numeric: false }, { key: "mrr", label: "Monthly revenue (INR)", numeric: true },
         { key: "factor", label: "Main factor", numeric: false },
       ],
       rows: churn.highRisk.map((c) => ({ id: c.id, name: c.name, plan: c.plan, risk: round(c.churnProbability * 100), band: RISK_LABELS[c.riskBand], mrr: c.mrr, factor: c.riskDrivers[0].label })),
@@ -87,7 +87,7 @@ function build(id: ReportId, range: DateRange): Report {
     chart: timeline.map((p) => ({ label: p.label, value: p.mrr })),
     columns: [
       { key: "period", label: "Period", numeric: false }, { key: "mrr", label: "Monthly revenue (INR)", numeric: true }, { key: "customers", label: "Customers", numeric: true },
-      { key: "added", label: "New", numeric: true }, { key: "lost", label: "Cancelled", numeric: true }, { key: "churn", label: "Monthly churn (%)", numeric: true },
+      { key: "added", label: "New", numeric: true }, { key: "lost", label: "Cancelled", numeric: true }, { key: "churn", label: "Monthly leaving rate (%)", numeric: true },
     ],
     rows: timeline.map((p) => ({ period: p.period, mrr: p.mrr, customers: p.customers, added: p.newCustomers, lost: p.churned, churn: round(p.churnRate * 100, 1) })).reverse(),
   };

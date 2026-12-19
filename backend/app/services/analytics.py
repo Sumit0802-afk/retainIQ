@@ -173,7 +173,7 @@ class Metrics:
         kpis = [
             {"id": "customers", "label": "Total customers", "value": now, "format": "number", "change": ratio(now, then),
              "change_unit": "%", "higher_is_better": True, "trend": [index.active_count(t) for t in points]},
-            {"id": "churn", "label": "Monthly churn rate", "value": churn_now, "format": "percent", "change": churn_now - churn_then,
+            {"id": "churn", "label": "Monthly leaving rate", "value": churn_now, "format": "percent", "change": churn_now - churn_then,
              "change_unit": "pts", "higher_is_better": False, "trend": [self.churn_rate_between(t - 30, t) for t in points]},
             {"id": "revenue", "label": "Monthly revenue", "value": mrr_now, "format": "currency", "change": ratio(mrr_now, mrr_then),
              "change_unit": "%", "higher_is_better": True, "trend": [index.active_mrr(t) for t in points]},
@@ -296,7 +296,7 @@ SEGMENT_RULES = [
     {"id": "business", "name": "Business", "group": "Plan", "rule": "On the Business plan", "test": lambda c: c.plan == "Business"},
     {"id": "free", "name": "Free", "group": "Plan", "rule": "On the Free plan", "test": lambda c: c.plan == "Free"},
     {"id": "high-value", "name": "High value", "group": "Value and risk", "rule": "LTV of ₹1L or more", "test": lambda c: c.ltv >= HIGH_VALUE},
-    {"id": "at-risk", "name": "At risk", "group": "Value and risk", "rule": "Churn risk of 35% or more", "test": lambda c: c.churn_probability >= AT_RISK},
+    {"id": "at-risk", "name": "At risk", "group": "Value and risk", "rule": "Leaving risk of 35% or more", "test": lambda c: c.churn_probability >= AT_RISK},
     {"id": "power-users", "name": "Power users", "group": "Engagement", "rule": "Engagement score 70 or more", "test": lambda c: c.engagement >= 70},
     {"id": "steady", "name": "Steady", "group": "Engagement", "rule": "Engagement score 45 to 69", "test": lambda c: 45 <= c.engagement < 70},
     {"id": "drifting", "name": "Drifting", "group": "Engagement", "rule": "Engagement score 25 to 44", "test": lambda c: 25 <= c.engagement < 45},

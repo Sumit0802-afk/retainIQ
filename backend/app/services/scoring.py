@@ -1,4 +1,4 @@
-"""Churn and LTV scores.
+"""Leaving risk and LTV scores.
 
 Until a model is trained and deployed, every score comes from the transparent points formula below.
 It is a rule of thumb, not a prediction, and it is replaced as soon as a deployed model has predictions.

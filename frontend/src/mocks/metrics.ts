@@ -89,7 +89,7 @@ export function dashboard(range: DateRange): DashboardData {
 
   const kpis: Kpi[] = [
     { id: "customers", label: "Total customers", value: now.length, format: "number", change: now.length / then.length - 1, changeUnit: "%", higherIsBetter: true, trend: points.map((t) => activeAt(t).length) },
-    { id: "churn", label: "Monthly churn rate", value: churnNow, format: "percent", change: churnNow - churnThen, changeUnit: "pts", higherIsBetter: false, trend: points.map((t) => churnRateBetween(t - 30 * DAY, t)) },
+    { id: "churn", label: "Monthly leaving rate", value: churnNow, format: "percent", change: churnNow - churnThen, changeUnit: "pts", higherIsBetter: false, trend: points.map((t) => churnRateBetween(t - 30 * DAY, t)) },
     { id: "revenue", label: "Monthly revenue", value: mrrNow, format: "currency", change: mrrNow / mrrThen - 1, changeUnit: "%", higherIsBetter: true, trend: points.map((t) => sum(activeAt(t), (r) => r.customer.mrr)) },
     { id: "ltv", label: "Average LTV", value: average(currentCustomers, (c) => c.ltv), format: "currency", change: averageLtvAt(AS_OF) / ltvThen - 1, changeUnit: "%", higherIsBetter: true, trend: points.map(averageLtvAt) },
   ];
@@ -188,7 +188,7 @@ export const SEGMENT_RULES: { id: SegmentId; name: string; group: Segment["group
   { id: "business", name: "Business", group: "Plan", rule: "On the Business plan", test: (c) => c.plan === "Business" },
   { id: "free", name: "Free", group: "Plan", rule: "On the Free plan", test: (c) => c.plan === "Free" },
   { id: "high-value", name: "High value", group: "Value and risk", rule: "LTV of ₹1L or more", test: (c) => c.ltv >= HIGH_VALUE },
-  { id: "at-risk", name: "At risk", group: "Value and risk", rule: "Churn risk of 35% or more", test: (c) => c.churnProbability >= 0.35 },
+  { id: "at-risk", name: "At risk", group: "Value and risk", rule: "Leaving risk of 35% or more", test: (c) => c.churnProbability >= 0.35 },
   { id: "power-users", name: "Power users", group: "Engagement", rule: "Engagement score 70 or more", test: (c) => c.engagement >= 70 },
   { id: "steady", name: "Steady", group: "Engagement", rule: "Engagement score 45 to 69", test: (c) => c.engagement >= 45 && c.engagement < 70 },
   { id: "drifting", name: "Drifting", group: "Engagement", rule: "Engagement score 25 to 44", test: (c) => c.engagement >= 25 && c.engagement < 45 },

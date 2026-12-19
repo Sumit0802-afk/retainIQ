@@ -42,7 +42,7 @@ function Inputs({ inputs, onChange }: { inputs: SimulationInputs; onChange: (nex
       <div className="grid gap-4 p-5 pt-3">
         <Field label="Who to contact"><Select value={inputs.minimumBand} onValueChange={set("minimumBand")} options={BANDS} className="w-full" /></Field>
         <SliderField label="Customers reached" value={inputs.reachPercent} min={10} max={100} step={5} format={(v) => `${v}%`} onValueChange={set("reachPercent")} />
-        <SliderField label="Save rate" hint="How much the campaign cuts monthly churn" value={inputs.saveRatePercent} min={0} max={80} step={5} format={(v) => `${v}%`} onValueChange={set("saveRatePercent")} />
+        <SliderField label="Save rate" hint="How much the campaign cuts monthly leaving rate" value={inputs.saveRatePercent} min={0} max={80} step={5} format={(v) => `${v}%`} onValueChange={set("saveRatePercent")} />
         <SliderField label="Discount" value={inputs.discountPercent} min={0} max={50} step={5} format={(v) => `${v}%`} onValueChange={set("discountPercent")} />
         <SliderField label="Discount length" value={inputs.discountMonths} min={1} max={12} format={(v) => (v === 1 ? "1 month" : `${v} months`)} onValueChange={set("discountMonths")} />
         <SliderField label="Cost to contact each customer" value={inputs.costPerCustomer} min={0} max={1000} step={20} format={formatCurrency} onValueChange={set("costPerCustomer")} />
@@ -75,7 +75,7 @@ function Outcome({ inputs, result }: { inputs: SimulationInputs; result: Simulat
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t px-5 py-4 sm:grid-cols-4">
         {[
           ["In the group", `${formatNumber(result.pool.customers)} paying`], ["Reached", formatNumber(result.reached)],
-          ["Still here because of it", formatNumber(result.retained)], ["Monthly churn assumed", formatPercent(result.pool.monthlyChurn, 0)],
+          ["Still here because of it", formatNumber(result.retained)], ["Monthly leaving rate assumed", formatPercent(result.pool.monthlyChurn, 0)],
         ].map(([label, value]) => <div key={label}><dt className="text-sm text-subtle">{label}</dt><dd className="tabular text-lg font-semibold">{value}</dd></div>)}
       </dl>
     </Card>

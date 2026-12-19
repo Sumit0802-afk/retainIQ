@@ -19,7 +19,7 @@ import { getReport } from "@/services/reports";
 import type { DateRange, Report, ReportId } from "@/types";
 
 const REPORTS: { value: ReportId; label: string }[] = [
-  { value: "analytics", label: "Analytics" }, { value: "churn", label: "Churn" }, { value: "ltv", label: "LTV" }, { value: "revenue", label: "Revenue" },
+  { value: "analytics", label: "Analytics" }, { value: "churn", label: "Leaving risk" }, { value: "ltv", label: "LTV" }, { value: "revenue", label: "Revenue" },
 ];
 const PAGE_SIZE = 12;
 

@@ -23,7 +23,7 @@ export function RiskTable({ customers, compact, sort, onSortChange }: RiskTableP
   const [offering, setOffering] = useState<Customer | null>(null);
   const columns: Column<Customer>[] = [
     { key: "name", header: "Customer", mobile: "title", cell: (c) => <CustomerCell customer={c} />, sortValue: compact ? undefined : (c) => c.name },
-    { key: "churnProbability", header: "Churn risk", cell: (c) => <RiskBadge customer={c} short={compact} />, sortValue: compact ? undefined : (c) => c.churnProbability },
+    { key: "churnProbability", header: "Leaving risk", cell: (c) => <RiskBadge customer={c} short={compact} />, sortValue: compact ? undefined : (c) => c.churnProbability },
     ...(compact ? [] : [
       { key: "factor", header: "Main factor", cell: (c) => c.riskDrivers[0].label },
       { key: "plan", header: "Plan", cell: (c) => <PlanBadge plan={c.plan} />, sortValue: (c) => c.plan },

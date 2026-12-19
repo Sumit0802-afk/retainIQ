@@ -6,7 +6,7 @@ export const askAssistant = (question: string) =>
   request<AssistantReply>({ path: "/assistant/messages", method: "POST", body: { question }, mock: () => answer(question), delay: 900 });
 
 export const SUGGESTED_QUESTIONS = [
-  "Why are customers churning?",
+  "Why are customers leaving?",
   "Show top high-risk customers",
   "What's our LTV forecast?",
   "Create a retention campaign",

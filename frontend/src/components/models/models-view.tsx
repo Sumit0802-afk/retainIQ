@@ -71,7 +71,7 @@ function ModelPanel({ model }: { model: ModelInfo }) {
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <ChartCard title={model.evaluationTitle} description={isChurn ? "The closer the lines, the more you can trust a score" : "Average revenue per customer"} table={{ columns: [isChurn ? "Score" : "Group", "Predicted", "Actual"], rows: model.evaluation.map((e) => [e.label, ...[e.predicted, e.actual].map((v) => (isChurn ? formatPercent(v, 0) : formatCurrency(v)))]) }}>
           {isChurn
-            ? <LineTrend label="Predicted and actual churn" data={model.evaluation} series={[{ ...EVALUATION[0], dashed: true }, EVALUATION[1]]} format="percent" fromZero height={220} />
+            ? <LineTrend label="Predicted and actual leaving" data={model.evaluation} series={[{ ...EVALUATION[0], dashed: true }, EVALUATION[1]]} format="percent" fromZero height={220} />
             : <Bars label="Predicted and actual revenue" data={model.evaluation} series={EVALUATION} format="currency" height={220} />}
           <Legend series={isChurn ? [{ ...EVALUATION[0], dashed: true }, EVALUATION[1]] : EVALUATION} className="mt-3" />
         </ChartCard>
@@ -105,7 +105,7 @@ export function ModelsView() {
       )}
       <Async resource={resource}>
         {(models) => models.length === 0 ? (
-          <Card><EmptyState icon={Info} title="No model has been trained yet" description="Churn and LTV scores come from a simple rule-based formula until a trained model is deployed." /></Card>
+          <Card><EmptyState icon={Info} title="No model has been trained yet" description="Leaving risk and LTV scores come from a simple rule-based formula until a trained model is deployed." /></Card>
         ) : (
           <Tabs value={tab} onValueChange={(v) => setTab(v as ModelInfo["id"])}>
             <TabList items={models.map((m) => ({ value: m.id, label: m.name }))} label="Models" className="mb-5" />

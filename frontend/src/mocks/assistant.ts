@@ -25,7 +25,7 @@ export function answer(question: string): AssistantReply {
     }
     const [first, second] = person.riskDrivers;
     return {
-      text: `${person.name} at ${person.company} has a churn risk of ${formatPercent(person.churnProbability, 0)} (${RISK_LABELS[person.riskBand].toLowerCase()}). The biggest factor is ${first.label.toLowerCase()}${second && second.label !== "Base rate" ? `, then ${second.label.toLowerCase()}` : ""}. Their LTV is ${formatCurrency(person.ltv)}.`,
+      text: `${person.name} at ${person.company} has a leaving risk of ${formatPercent(person.churnProbability, 0)} (${RISK_LABELS[person.riskBand].toLowerCase()}). The biggest factor is ${first.label.toLowerCase()}${second && second.label !== "Base rate" ? `, then ${second.label.toLowerCase()}` : ""}. Their LTV is ${formatCurrency(person.ltv)}.`,
       links: [{ label: "Open customer", href: `/customers/${person.id}` }],
     };
   }
@@ -54,7 +54,7 @@ export function answer(question: string): AssistantReply {
     return {
       text: `Among the ${formatNumber(risk.atRiskCustomers)} customers at risk, ${first.label.toLowerCase()} adds the most to the score, followed by ${second.label.toLowerCase()} and ${third.label.toLowerCase()}. These are factors in the score, not proven causes.`,
       table: { columns: ["Factor", "Customers", "Avg. points"], rows: risk.drivers.map((d) => [d.label, formatNumber(d.customers), (d.averagePoints * 100).toFixed(0)]) },
-      links: [{ label: "Open churn intelligence", href: "/churn" }],
+      links: [{ label: "Open leaving risk", href: "/churn" }],
     };
   }
 
@@ -69,7 +69,7 @@ export function answer(question: string): AssistantReply {
   if (has("risk", "churn", "leaving", "cancel")) {
     const risk = churn("30d");
     return {
-      text: `${formatNumber(risk.atRiskCustomers)} customers have a churn risk of 35% or more. Together they pay ${formatCurrency(risk.atRiskMrr)} a month. These five are the most likely to leave.`,
+      text: `${formatNumber(risk.atRiskCustomers)} customers have a leaving risk of 35% or more. Together they pay ${formatCurrency(risk.atRiskMrr)} a month. These five are the most likely to leave.`,
       table: riskTable(risk.highRisk.slice(0, 5)),
       links: [{ label: "View at-risk customers", href: "/customers?segment=at-risk" }],
     };
@@ -95,5 +95,5 @@ export function answer(question: string): AssistantReply {
     return { text: `You have ${formatNumber(currentCustomers.length)} current customers.`, links: [{ label: "View customers", href: "/customers" }] };
   }
 
-  return { text: "I can answer questions about churn, at-risk customers, LTV, revenue, segments and campaigns. You can also type a customer's full name to see their risk." };
+  return { text: "I can answer questions about leaving risk, at-risk customers, LTV, revenue, segments and campaigns. You can also type a customer's full name to see their risk." };
 }

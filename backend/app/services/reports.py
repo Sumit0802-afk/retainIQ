@@ -22,7 +22,7 @@ def build_report(metrics: Metrics, report_id: str, range_: str) -> dict:
             "summary": [
                 {"label": "Customers", "value": format_number(customers["value"])},
                 {"label": "Monthly revenue", "value": format_currency(revenue["value"])},
-                {"label": "Monthly churn", "value": format_percent(churn["value"])},
+                {"label": "Monthly leaving rate", "value": format_percent(churn["value"])},
                 {"label": "Average LTV", "value": format_currency(ltv["value"])},
             ],
             "chart_title": "Customers over time", "chart_format": "number",
@@ -39,16 +39,16 @@ def build_report(metrics: Metrics, report_id: str, range_: str) -> dict:
     if report_id == "churn":
         churn = metrics.churn(range_)
         return {
-            "id": report_id, "name": "Churn report", "description": "Cancellations in the period and who is at risk now.", "period": period,
+            "id": report_id, "name": "Leaving risk report", "description": "Cancellations in the period and who is at risk now.", "period": period,
             "summary": [
-                {"label": "Monthly churn", "value": format_percent(churn["churn_rate"])},
+                {"label": "Monthly leaving rate", "value": format_percent(churn["churn_rate"])},
                 {"label": "Cancelled", "value": format_number(churn["churned"])},
                 {"label": "Monthly revenue lost", "value": format_currency(churn["mrr_lost"])},
                 {"label": "At risk now", "value": format_number(churn["at_risk_customers"])},
             ],
             "chart_title": "Cancellations per interval", "chart_format": "number",
             "chart": [{"label": p["label"], "value": p["churned"]} for p in timeline],
-            "columns": _columns(("id", "Customer ID", False), ("name", "Customer", False), ("plan", "Plan", False), ("risk", "Churn risk (%)", True),
+            "columns": _columns(("id", "Customer ID", False), ("name", "Customer", False), ("plan", "Plan", False), ("risk", "Leaving risk (%)", True),
                                 ("band", "Risk level", False), ("mrr", "Monthly revenue (INR)", True), ("factor", "Main factor", False)),
             "rows": [
                 {"id": c.id, "name": c.name, "plan": c.plan, "risk": round(c.churn_probability * 100), "band": RISK_LABELS[c.risk_band],
@@ -86,7 +86,7 @@ def build_report(metrics: Metrics, report_id: str, range_: str) -> dict:
         "chart_title": "Monthly recurring revenue", "chart_format": "currency",
         "chart": [{"label": p["label"], "value": p["mrr"]} for p in timeline],
         "columns": _columns(("period", "Period", False), ("mrr", "Monthly revenue (INR)", True), ("customers", "Customers", True),
-                            ("added", "New", True), ("lost", "Cancelled", True), ("churn", "Monthly churn (%)", True)),
+                            ("added", "New", True), ("lost", "Cancelled", True), ("churn", "Monthly leaving rate (%)", True)),
         "rows": [
             {"period": p["period"], "mrr": p["mrr"], "customers": p["customers"], "added": p["new_customers"], "lost": p["churned"],
              "churn": round(p["churn_rate"] * 100, 1)}

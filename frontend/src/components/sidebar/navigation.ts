@@ -13,7 +13,7 @@ export const NAV_GROUPS: NavItem[][] = [
   [
     { href: "/dashboard", label: "Dashboard", icon: House },
     { href: "/customers", label: "Customers", icon: Users },
-    { href: "/churn", label: "Churn Intelligence", icon: TrendingDown },
+    { href: "/churn", label: "Leaving Risk", icon: TrendingDown },
     { href: "/ltv", label: "LTV Analytics", icon: Gem },
     { href: "/segments", label: "Segmentation", icon: Blocks },
   ],

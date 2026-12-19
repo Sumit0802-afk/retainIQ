@@ -24,7 +24,7 @@ function SampleDataNote() {
     >
       <p className="font-semibold">You are viewing sample data</p>
       <p className="mt-1 text-muted-foreground">
-        Every customer, score and campaign is invented. Churn and LTV figures come from a simple formula, not a trained model. Changes you make stay in this browser.
+        Every customer, score and campaign is invented. Leaving risk and LTV figures come from a simple formula, not a trained model. Changes you make stay in this browser.
       </p>
     </Popover>
   );

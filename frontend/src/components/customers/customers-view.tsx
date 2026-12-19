@@ -33,7 +33,7 @@ const columns: Column<Customer, CustomerSortKey | "billing">[] = [
   { key: "plan", header: "Plan", cell: (c) => <PlanBadge plan={c.plan} />, sortValue: (c) => c.plan },
   { key: "billing", header: "Billing", cell: (c) => (c.mrr ? `${c.billingCycle}${c.seats > 1 ? `, ${c.seats} seats` : ""}` : "None"), className: "hidden @6xl:table-cell" },
   { key: "mrr", header: "Monthly revenue", numeric: true, cell: (c) => formatCurrency(c.mrr), sortValue: (c) => c.mrr },
-  { key: "churnProbability", header: "Churn risk", cell: (c) => <RiskBadge customer={c} />, sortValue: (c) => c.churnProbability },
+  { key: "churnProbability", header: "Leaving risk", cell: (c) => <RiskBadge customer={c} />, sortValue: (c) => c.churnProbability },
   { key: "ltv", header: "LTV", numeric: true, cell: (c) => formatCurrency(c.ltv), sortValue: (c) => c.ltv },
   { key: "signupDate", header: "Customer since", numeric: true, mobile: "hidden", cell: (c) => formatDate(c.signupDate), sortValue: (c) => c.signupDate, className: "hidden @5xl:table-cell whitespace-nowrap" },
 ];

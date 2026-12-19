@@ -12,7 +12,7 @@ def notifications(metrics: Metrics, campaigns: list[dict]) -> list[dict]:
         top = critical[0]
         items.append({
             "id": f"risk-{top.id}", "title": f"{top.name} is at critical risk",
-            "detail": f"Churn risk is {round(top.churn_probability * 100)}%, with {format_currency(top.ltv)} LTV.",
+            "detail": f"Leaving risk is {round(top.churn_probability * 100)}%, with {format_currency(top.ltv)} LTV.",
             "href": f"/customers/{top.id}", "when": "Today",
         })
         if len(critical) > 1:
@@ -31,6 +31,6 @@ def notifications(metrics: Metrics, campaigns: list[dict]) -> list[dict]:
     if metrics.snapshot.churn_source == BASELINE_NAME:
         items.append({
             "id": "model-baseline", "title": "Scores come from a simple formula",
-            "detail": "No churn model is deployed yet, so risk scores use a rule-based baseline.", "href": "/models", "when": "Now",
+            "detail": "No leaving risk model is deployed yet, so risk scores use a rule-based baseline.", "href": "/models", "when": "Now",
         })
     return items

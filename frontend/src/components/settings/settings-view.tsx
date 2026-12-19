@@ -113,11 +113,11 @@ function NotificationsForm() {
   return (
     <Card>
       <CardHeader title="Notifications" description="Changes save as you make them. Delivery starts once the backend is connected." className="pb-2" />
-      <SwitchRow label="Churn risk alerts" description="When a customer crosses your risk threshold" checked={settings.riskAlerts} onChange={(v) => set("riskAlerts", v)}>
+      <SwitchRow label="Leaving risk alerts" description="When a customer crosses your risk threshold" checked={settings.riskAlerts} onChange={(v) => set("riskAlerts", v)}>
         {settings.riskAlerts && <div className="mt-3 max-w-sm"><SliderField label="Risk threshold" value={settings.riskThreshold} min={20} max={90} step={5} format={(v) => `${v}%`} onValueChange={(v) => set("riskThreshold", v)} /></div>}
       </SwitchRow>
       <SwitchRow label="Campaign updates" description="When a campaign starts, ends or gets its first results" checked={settings.campaignUpdates} onChange={(v) => set("campaignUpdates", v)} />
-      <SwitchRow label="Weekly summary" description="Churn, revenue and at-risk customers, every Monday" checked={settings.weeklySummary} onChange={(v) => set("weeklySummary", v)} />
+      <SwitchRow label="Weekly summary" description="Leaving risk, revenue and at-risk customers, every Monday" checked={settings.weeklySummary} onChange={(v) => set("weeklySummary", v)} />
       <SwitchRow label="Model alerts" description="When a training run fails or a model needs review" checked={settings.modelAlerts} onChange={(v) => set("modelAlerts", v)} />
     </Card>
   );

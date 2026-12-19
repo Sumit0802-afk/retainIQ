@@ -30,7 +30,7 @@ const columns: Column<Customer>[] = [
   { key: "toDate", header: "Revenue to date", numeric: true, cell: (c) => formatCurrency(c.revenueToDate), sortValue: (c) => c.revenueToDate },
   { key: "predicted", header: "Next 12 months", numeric: true, cell: (c) => formatCurrency(c.predictedLtv), sortValue: (c) => c.predictedLtv },
   { key: "ltv", header: "LTV", numeric: true, cell: (c) => <span className="font-semibold">{formatCurrency(c.ltv)}</span>, sortValue: (c) => c.ltv },
-  { key: "risk", header: "Churn risk", cell: (c) => <RiskBadge customer={c} />, sortValue: (c) => c.churnProbability, className: "hidden @3xl:table-cell" },
+  { key: "risk", header: "Leaving risk", cell: (c) => <RiskBadge customer={c} />, sortValue: (c) => c.churnProbability, className: "hidden @3xl:table-cell" },
 ];
 
 function ValueTiers({ tiers }: { tiers: LtvData["tiers"] }) {

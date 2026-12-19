@@ -27,7 +27,7 @@ METRICS = {
     ],
 }
 DETAILS = {
-    "churn": ("Churn model", "Cancels within 30 days of the snapshot date", "PR-AUC", "pr_auc", "Calibration"),
+    "churn": ("Leaving risk model", "Cancels within 30 days of the snapshot date", "PR-AUC", "pr_auc", "Calibration"),
     "ltv": ("LTV model", "Revenue over the 12 months after the snapshot date", "R²", "r2", "Predicted against actual"),
 }
 

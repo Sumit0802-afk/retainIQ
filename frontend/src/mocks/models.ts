@@ -3,7 +3,7 @@ import type { ModelInfo } from "@/types";
 /** Placeholder evaluation figures. Replace with the output of ml/evaluation. */
 export const models: ModelInfo[] = [
   {
-    id: "churn", name: "Churn model", target: "Cancels within 30 days of the snapshot date", algorithm: "XGBoost classifier",
+    id: "churn", name: "Leaving risk model", target: "Cancels within 30 days of the snapshot date", algorithm: "XGBoost classifier",
     baselineAlgorithm: "Logistic regression", version: "churn-0.4.0", split: "Time-based: train to Aug, validate Sep, test Oct",
     features: 24, trainedOn: "2026-12-08", status: "healthy", statusReason: "PR-AUC is above the 0.55 floor and calibration error is under 5 points.",
     primaryMetric: "PR-AUC",

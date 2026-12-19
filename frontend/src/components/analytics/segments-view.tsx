@@ -21,7 +21,7 @@ const GROUPS: Segment["group"][] = ["Plan", "Value and risk", "Engagement"];
 const columns: Column<Customer>[] = [
   { key: "name", header: "Customer", mobile: "title", cell: (c) => <CustomerCell customer={c} /> },
   { key: "engagement", header: "Engagement", numeric: true, cell: (c) => c.engagement },
-  { key: "risk", header: "Churn risk", cell: (c) => <RiskBadge customer={c} /> },
+  { key: "risk", header: "Leaving risk", cell: (c) => <RiskBadge customer={c} /> },
   { key: "ltv", header: "LTV", numeric: true, cell: (c) => formatCurrency(c.ltv) },
 ];
 
@@ -34,7 +34,7 @@ function SegmentDetail({ segment }: { segment: Segment }) {
     ["Monthly revenue", formatCurrency(segment.mrr)],
     ["Average LTV", formatCurrency(segment.averageLtv)],
     ["Average engagement", `${segment.averageEngagement.toFixed(0)}/100`],
-    ["Average churn risk", formatPercent(segment.averageRisk, 0)],
+    ["Average leaving risk", formatPercent(segment.averageRisk, 0)],
   ];
   return (
     <Card aria-live="polite" className="lg:sticky lg:top-[5.25rem]">

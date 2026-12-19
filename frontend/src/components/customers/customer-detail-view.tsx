@@ -26,7 +26,7 @@ function RiskCard({ customer }: { customer: Customer }) {
   if (customer.cancelledDate) {
     return (
       <Card>
-        <CardHeader title="Churn risk" />
+        <CardHeader title="Leaving risk" />
         <p className="p-5 pt-3 text-muted-foreground">This customer cancelled on {formatDate(customer.cancelledDate)}, so they no longer have a risk score.</p>
       </Card>
     );
@@ -34,7 +34,7 @@ function RiskCard({ customer }: { customer: Customer }) {
   const color = RISK_COLORS[customer.riskBand];
   return (
     <Card>
-      <CardHeader title="Churn risk" description="Likelihood of cancelling in the next 30 days" action={<Badge tone={RISK_TONES[customer.riskBand]}>{RISK_LABELS[customer.riskBand]}</Badge>} />
+      <CardHeader title="Leaving risk" description="Likelihood of cancelling in the next 30 days" action={<Badge tone={RISK_TONES[customer.riskBand]}>{RISK_LABELS[customer.riskBand]}</Badge>} />
       <div className="p-5 pt-3">
         <p className="text-[2.5rem] font-semibold leading-none">{formatPercent(customer.churnProbability, 0)}</p>
         <div className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-md bg-raised" aria-hidden>
