@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { DataTable, type Column } from "@/components/tables/data-table";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Async } from "@/components/ui/states";
+import { Async, EmptyState } from "@/components/ui/states";
 import { TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useResource } from "@/hooks/use-resource";
 import { formatCurrency, formatDate, formatNumber, formatPercent } from "@/lib/format";
@@ -104,7 +104,9 @@ export function ModelsView() {
         </div>
       )}
       <Async resource={resource}>
-        {(models) => (
+        {(models) => models.length === 0 ? (
+          <Card><EmptyState icon={Info} title="No model has been trained yet" description="Churn and LTV scores come from a simple rule-based formula until a trained model is deployed." /></Card>
+        ) : (
           <Tabs value={tab} onValueChange={(v) => setTab(v as ModelInfo["id"])}>
             <TabList items={models.map((m) => ({ value: m.id, label: m.name }))} label="Models" className="mb-5" />
             {models.map((m) => <TabPanel key={m.id} value={m.id}><ModelPanel model={m} /></TabPanel>)}

@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # RetainIQ
 
 Customer Intelligence & Retention Engine for SaaS businesses.
@@ -33,6 +32,8 @@ python -m scripts.seed     # load 2,000 synthetic customers
 uvicorn app.main:app --reload --port 8000
 ```
 
+API docs: http://localhost:8000/docs. The endpoints are described in `docs/api.md`.
+
 ### 3. Frontend
 ```bash
 cd frontend
@@ -40,7 +41,12 @@ npm install
 npm run dev
 ```
 
-The frontend starts with sample data. See `frontend/README.md` to connect it to the API.
+The frontend starts with sample data. To show the database instead, create `frontend/.env.local` with these two lines, then restart `npm run dev` while the API is running:
+
+```
+NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+NEXT_PUBLIC_DATA_SOURCE=api
+```
 
 ### 4. ML
 ```bash
@@ -52,6 +58,3 @@ python scripts/generate_synthetic_data.py --customers 100000 --seed 42
 ```
 
 Generated data is synthetic and must not be represented as real customer data.
-=======
-# retainIQ
->>>>>>> 034492aa08a3dbb074cf0a60ce6034faaa76de11

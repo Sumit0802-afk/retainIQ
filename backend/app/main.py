@@ -1,20 +1,42 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.api.v1 import router
+from app.core.config import settings
+from app.db.session import SessionLocal
+from app.models import Organization
+from app.services.snapshot import refresh_in_background
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Starts working out the figures straight away, so the first page loads quickly."""
+    try:
+        with SessionLocal() as session:
+            organization_id = session.scalar(select(Organization.id).where(Organization.slug == settings.organization_slug))
+        if organization_id is not None:
+            refresh_in_background(organization_id)
+    except SQLAlchemyError as error:
+        logging.getLogger("uvicorn.error").warning("Can't reach PostgreSQL yet: %s", error.__class__.__name__)
+    yield
 
 app = FastAPI(
     title="RetainIQ API",
-    description="Customer Intelligence and Retention Platform",
-    version="0.1.0",
+    description="Customer Intelligence and Retention Platform. All customer data is synthetic.",
+    version="0.2.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.cors_origin_list,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type"],
 )
 
-@app.get("/api/v1/health")
-def health_check():
-    return {"status": "healthy", "application": "RetainIQ"}
+app.include_router(router)

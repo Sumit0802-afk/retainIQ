@@ -11,7 +11,7 @@ const store = createPersistentStore<Campaign[]>("campaigns", sampleCampaigns);
 export const getCampaigns = () => request<Campaign[]>({ path: "/campaigns", mock: store.get });
 
 export const getCampaign = (id: string) =>
-  request<Campaign | null>({ path: `/campaigns/${encodeURIComponent(id)}`, mock: () => store.get().find((c) => c.id === id) ?? null });
+  request<Campaign | null>({ path: `/campaigns/${encodeURIComponent(id)}`, mock: () => store.get().find((c) => c.id === id) ?? null, nullIfMissing: true });
 
 export const createCampaign = (input: CampaignInput, owner: string) =>
   request<Campaign>({

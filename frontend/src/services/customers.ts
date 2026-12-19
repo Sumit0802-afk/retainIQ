@@ -44,5 +44,6 @@ export function getCustomer(id: string) {
   return request<Customer | null>({
     path: `/customers/${encodeURIComponent(id)}`,
     mock: () => customers.find((c) => c.id === id) ?? null,
+    nullIfMissing: true,
   });
 }

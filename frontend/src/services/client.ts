@@ -11,10 +11,12 @@ interface RequestOptions<T> {
   mock: () => T;
   /** Simulated delay in milliseconds. */
   delay?: number;
+  /** Return null instead of an error when the API says the item doesn't exist. */
+  nullIfMissing?: boolean;
 }
 
 /** The only place that decides between sample data and the real API. */
-export async function request<T>({ path, method = "GET", body, mock, delay = 180 }: RequestOptions<T>): Promise<T> {
+export async function request<T>({ path, method = "GET", body, mock, delay = 180, nullIfMissing = false }: RequestOptions<T>): Promise<T> {
   if (isMock) {
     await new Promise((resolve) => setTimeout(resolve, delay));
     return mock();
@@ -26,6 +28,7 @@ export async function request<T>({ path, method = "GET", body, mock, delay = 180
   }).catch(() => {
     throw new Error("The server can't be reached.");
   });
+  if (response.status === 404 && nullIfMissing) return null as T;
   if (!response.ok) throw new Error(`The server returned an error (${response.status}).`);
   return (response.status === 204 ? undefined : await response.json()) as T;
 }

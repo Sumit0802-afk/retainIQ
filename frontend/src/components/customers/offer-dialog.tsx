@@ -39,7 +39,7 @@ function OfferForm({ customer, onClose }: { customer: Customer; onClose: () => v
   async function onSubmit(values: OfferValues) {
     try {
       await sendOffer({ customerId: customer.id, ...values });
-      toast.success(isMock ? `Sample offer recorded for ${customer.name}. Nothing was sent.` : `Offer sent to ${customer.name}.`);
+      toast.success(isMock ? `Sample offer recorded for ${customer.name}. Nothing was sent.` : `Offer recorded for ${customer.name}. Sending isn't built yet, so nothing was sent.`);
       onClose();
     } catch {
       toast.error("The offer wasn't sent. Try again.");

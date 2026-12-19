@@ -17,7 +17,7 @@ Open http://localhost:3000. Before committing, run `npm run lint` and `npm run b
 
 The app starts in sample mode. Everything in `src/mocks` is invented, and no score comes from a trained model.
 
-To use FastAPI, copy `.env.example` to `.env.local`, set `NEXT_PUBLIC_DATA_SOURCE=api` and restart. Each function in `src/services` names the endpoint it calls, and the response shapes are in `src/types/index.ts`. The API should return camelCase keys.
+To use FastAPI, copy `.env.example` to `.env.local`, set `NEXT_PUBLIC_DATA_SOURCE=api` and restart. All endpoints below exist; see `docs/api.md`. Each function in `src/services` names the endpoint it calls, and the response shapes are in `src/types/index.ts`. The API should return camelCase keys.
 
 | Endpoint | Used by |
 | --- | --- |
