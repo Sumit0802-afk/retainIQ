@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b3a6ff"/><stop offset="0.55" stop-color="#7269E3"/><stop offset="1" stop-color="#5b4fd6"/></linearGradient>
-<linearGradient id="s" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7269E3"/><stop offset="1" stop-color="#c9c2ff"/></linearGradient></defs>
-<rect width="32" height="32" rx="7" fill="#272C39"/>
-<path fill-rule="evenodd" fill="url(#g)" d="M8 5.5H17.5C21.6 5.5 24.2 8.2 24.2 11.8C24.2 14.6 22.6 16.8 20 17.6L25.2 26.5H20.4L15.7 18.1H12.2V26.5H8Z M12.2 9.2V14.5H17.3C19 14.5 20.1 13.4 20.1 11.85C20.1 10.3 19 9.2 17.3 9.2Z"/>
-<g fill="#98DEE3"><rect x="13.1" y="12.1" width="1.4" height="1.9" rx=".3"/><rect x="15.2" y="11" width="1.4" height="3" rx=".3"/><rect x="17.3" y="10" width="1.4" height="4" rx=".3"/></g>
-<path d="M3.5 22.5C10 20.6 19.5 16 26.6 8.4" fill="none" stroke="url(#s)" stroke-width="1.7" stroke-linecap="round"/>
-<circle cx="27.4" cy="7.4" r="1.9" fill="#98DEE3"/>
-</svg>
