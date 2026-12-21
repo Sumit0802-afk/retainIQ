@@ -7,3 +7,6 @@ pydantic-settings
 python-multipart
 pytest
 httpx
+numpy
+scikit-learn
+xgboost
