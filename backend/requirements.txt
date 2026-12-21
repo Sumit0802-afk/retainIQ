@@ -10,3 +10,4 @@ httpx
 numpy
 scikit-learn
 xgboost
+joblib
