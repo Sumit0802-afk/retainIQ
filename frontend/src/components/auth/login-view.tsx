@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import "./login.css";
+import { useId, useState, type ReactNode } from "react";
+import Image from "next/image";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { ShyButton } from "@/components/auth/shy-button";
 import { LogoMark } from "@/components/sidebar/logo";
-import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/form";
 import { login } from "@/services/account";
 
 const schema = z.object({
@@ -17,10 +18,68 @@ const schema = z.object({
 
 type LoginValues = z.infer<typeof schema>;
 
+function LockScene() {
+  return (
+    <section aria-label="Secure access" className="login-scene">
+      <p className="flex items-center gap-2 self-start text-lg font-bold"><LogoMark className="size-8" />RetainIQ</p>
+      <div className="login-stage" aria-hidden>
+        <span className="login-ring login-ring-outer" />
+        <span className="login-ring login-ring-inner" />
+        <span className="login-halo" />
+        <span className="login-shadow" />
+        <div className="login-lock">
+          <Image src="/login-lock.webp" alt="" width={666} height={917} sizes="(max-width: 44rem) 8rem, 14rem" priority />
+          <span className="login-glow" />
+        </div>
+      </div>
+      <div className="flex flex-col items-center gap-3">
+        <p className="text-sm font-bold tracking-[0.32em]">SECURE ACCESS</p>
+        <p className="login-status">System Protected</p>
+      </div>
+    </section>
+  );
+}
+
+function LoginField({ label, error, icon, children }: { label: string; error?: string; icon: ReactNode; children: (field: { id: string; "aria-invalid"?: boolean; "aria-describedby"?: string }) => ReactNode }) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block text-sm font-semibold">{label}</label>
+      <div className="login-field" data-invalid={Boolean(error)}>
+        {icon}
+        {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": error ? `${id}-error` : undefined })}
+      </div>
+      {error && <p id={`${id}-error`} className="mt-2 text-sm text-critical">{error}</p>}
+    </div>
+  );
+}
+
+/** No reset emails exist yet, so this says who can help instead of pretending to send one. */
+function ForgotPassword({ email, onBack }: { email: string; onBack: () => void }) {
+  // Only a plain address is put into the command, so it is always safe to paste.
+  const address = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(email.trim()) ? email.trim() : "name@company.com";
+  return (
+    <section className="login-panel login-enter">
+      <p className="text-xs font-bold tracking-[0.24em] text-[#4a3fc0]">PASSWORD HELP</p>
+      <h1 className="mt-2 text-3xl font-bold tracking-[-0.02em]">Forgot your password?</h1>
+      <p className="mt-2 text-[var(--soft-ink)]">RetainIQ can&apos;t email a reset link yet. Ask the person who set up your login to give you a new password. Your old one then stops working.</p>
+      {process.env.NODE_ENV === "development" && (
+        <div className="login-note mt-5">
+          <p className="text-sm font-semibold">Running RetainIQ on this computer?</p>
+          <p className="mt-1 text-sm text-[var(--soft-ink)]">Open PowerShell in the backend folder and run this. It asks you for a new password.</p>
+          <code className="mt-2 block break-words text-sm">.\.venv\Scripts\python.exe -m scripts.create_user {address}</code>
+        </div>
+      )}
+      <p className="mt-6"><button type="button" autoFocus onClick={onBack} className="login-link inline-flex items-center gap-2"><ArrowLeft className="size-4" aria-hidden />Back to sign in</button></p>
+    </section>
+  );
+}
+
 /** Only signs in. The app shell then opens the page the person wanted. */
 export function LoginView() {
   const [visible, setVisible] = useState(false);
-  const { register, handleSubmit, setError, setFocus, resetField, formState: { errors, isSubmitting } } = useForm<LoginValues>({
+  const [forgot, setForgot] = useState(false);
+  const { register, handleSubmit, setError, setFocus, resetField, getValues, formState: { errors, isSubmitting } } = useForm<LoginValues>({
     resolver: zodResolver(schema), defaultValues: { email: "", password: "" },
   });
 
@@ -35,29 +94,35 @@ export function LoginView() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <LogoMark className="size-14" />
-          <h1 className="mt-4 text-2xl font-bold tracking-[-0.01em]">Sign in to RetainIQ</h1>
-          <p className="mt-1 text-muted-foreground">See which customers may leave, and why.</p>
-        </div>
-        <form method="post" noValidate onSubmit={handleSubmit(submit)} className="grid gap-4 rounded-xl border bg-card p-6">
-          {errors.root && <p role="alert" className="rounded-lg border border-critical/40 bg-critical/10 px-3 py-2 text-sm text-critical">{errors.root.message}</p>}
-          <Field label="Email" error={errors.email?.message}>
-            <Input type="email" autoComplete="username" autoFocus className="h-10" {...register("email")} />
-          </Field>
-          <div className="relative">
-            <Field label="Password" error={errors.password?.message}>
-              <Input type={visible ? "text" : "password"} autoComplete="current-password" maxLength={128} className="h-10 pr-11" {...register("password")} />
-            </Field>
-            <button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)} className="absolute right-1 top-[1.8125rem] flex size-8 items-center justify-center rounded-md text-subtle transition-colors hover:text-foreground">
-              {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-            </button>
-          </div>
-          <Button type="submit" disabled={isSubmitting} className="mt-1 h-10 w-full">{isSubmitting ? "Signing in" : "Sign in"}</Button>
-        </form>
-        <p className="mt-5 text-center text-sm text-subtle">You only see your own company&apos;s customers.</p>
+    <main className="login" data-theme="light">
+      <div className="login-card">
+        <LockScene />
+        {forgot ? <ForgotPassword email={getValues("email")} onBack={() => setForgot(false)} /> : (
+          <section className="login-panel login-enter">
+            <p className="text-xs font-bold tracking-[0.24em] text-[#4a3fc0]">AUTHENTICATION</p>
+            <h1 className="mt-2 text-4xl font-bold tracking-[-0.02em]">Welcome Back</h1>
+            <p className="mt-1.5 text-[var(--soft-ink)]">Your secure workspace is just one step away.</p>
+            <form method="post" noValidate onSubmit={handleSubmit(submit)} className="mt-6 grid gap-4">
+              {errors.root && <p role="alert" className="login-note py-3 text-sm font-medium text-critical">{errors.root.message}</p>}
+              <LoginField label="Email" error={errors.email?.message} icon={<Mail aria-hidden />}>
+                {(field) => <input type="email" autoComplete="username" placeholder="name@company.com" {...field} {...register("email")} />}
+              </LoginField>
+              <LoginField label="Password" error={errors.password?.message} icon={<LockKeyhole aria-hidden />}>
+                {(field) => (
+                  <>
+                    <input type={visible ? "text" : "password"} autoComplete="current-password" maxLength={128} placeholder="Your password" {...field} {...register("password")} />
+                    <button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)} className="login-round">
+                      {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                    </button>
+                  </>
+                )}
+              </LoginField>
+              <button type="button" onClick={() => setForgot(true)} className="login-link justify-self-end text-xs tracking-[0.08em]">FORGOT PASSWORD?</button>
+              <ShyButton disabled={isSubmitting}>{isSubmitting ? "SIGNING IN" : "SIGN IN"}</ShyButton>
+            </form>
+            <p className="mt-4 flex items-start gap-2 text-sm text-[var(--soft-ink)]"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-good" aria-hidden />Five wrong passwords pause sign-in for 15 minutes.</p>
+          </section>
+        )}
       </div>
     </main>
   );
