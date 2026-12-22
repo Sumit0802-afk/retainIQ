@@ -43,6 +43,8 @@ With `GEMINI_API_KEY` in `backend/.env`, `POST /assistant/messages` asks Gemini 
 
 Names, companies and figures from the tool results are sent to Google. Emails are not. Google may use what is sent on its free tier to improve its products, so use a paid key before loading real customer data.
 
+If the model is overloaded, the API asks it once more, then asks `GEMINI_FALLBACK_MODEL` (`gemini-3.6-flash` by default). If the model's usage limit is reached, it goes straight to the fallback.
+
 Without a key, or when Gemini fails, the reply comes from keyword matching, and `note` says why. To ask from the terminal and see which tools were used, run `python -m scripts.ask "Which customers should I call this week?"` in `backend`.
 
 ## What is not real yet

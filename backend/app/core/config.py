@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     # The assistant uses Gemini when a key is set, and keyword matching otherwise.
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.8-flash"
+    # Tried when the first model is overloaded or its usage limit is reached. Leave empty to turn off.
+    gemini_fallback_model: str = "gemini-3.6-flash"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

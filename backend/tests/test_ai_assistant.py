@@ -17,10 +17,12 @@ class FakeGemini:
     def __init__(self, *replies):
         self.replies = list(replies)
         self.sent = []
+        self.asked = []
         self.models = self
 
     def generate_content(self, *, model, contents, config):
         self.sent.append(list(contents))
+        self.asked.append(model)
         self.config = config
         reply = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
         if isinstance(reply, Exception):
@@ -36,6 +38,7 @@ def call(name, **args):
 def ask(client, monkeypatch):  # noqa: F811
     def run(gemini, question="Is hafte kin customers ko call karun?", history=()):
         monkeypatch.setattr(settings, "gemini_api_key", SecretStr("test-key"))
+        monkeypatch.setattr(ai_assistant, "RETRY_AFTER_SECONDS", 0)
         monkeypatch.setattr(ai_assistant, "make_client", lambda: gemini)
         response = client.post("/api/v1/assistant/messages", json={"question": question, "history": list(history)})
         assert response.status_code == 200, response.text
@@ -90,7 +93,7 @@ def test_follow_up_questions_keep_the_chat(ask):
 @pytest.mark.parametrize("problem, words", [
     (errors.ClientError(429, {"error": {"message": "quota"}}), "usage limit"),
     (errors.ClientError(400, {"error": {"message": "API key not valid."}}), "refused the API key"),
-    (errors.ServerError(503, {"error": {"message": "busy"}}), "error 503"),
+    (errors.ServerError(503, {"error": {"message": "busy"}}), "very busy"),
     (ConnectionError("offline"), "couldn't be reached"),
     (call("get_ltv"), "too many steps"),
     (types.Part(text=""), "empty answer"),
@@ -99,6 +102,26 @@ def test_basic_reply_when_gemini_fails(ask, problem, words):
     reply = ask(FakeGemini(problem), "Show top high-risk customers")
     assert words in reply["note"]
     assert "leaving risk of" in reply["text"]
+
+
+BUSY = errors.ServerError(503, {"error": {"message": "high demand"}})
+LIMIT = errors.ClientError(429, {"error": {"message": "quota"}})
+
+
+@pytest.mark.parametrize("problems, models", [
+    ([BUSY], ["main", "main"]),
+    ([BUSY, BUSY], ["main", "main", "spare"]),
+    ([LIMIT], ["main", "spare"]),
+    ([call("find_customers"), BUSY], ["main", "main", "main"]),
+])
+def test_busy_model_is_retried_then_replaced(ask, monkeypatch, problems, models):
+    monkeypatch.setattr(settings, "gemini_model", "main")
+    monkeypatch.setattr(settings, "gemini_fallback_model", "spare")
+    gemini = FakeGemini(*problems, types.Part(text="ok"))
+    reply = ask(gemini)
+    assert reply == {"text": "ok"}
+    assert gemini.asked == models
+    assert len(gemini.sent[-1]) == 1
 
 
 def test_no_key_uses_the_basic_reply(client):  # noqa: F811

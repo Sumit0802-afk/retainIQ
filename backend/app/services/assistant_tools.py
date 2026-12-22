@@ -80,6 +80,10 @@ class ToolBox:
     def __init__(self, metrics: Metrics, campaigns: list[dict]):
         self.metrics = metrics
         self.campaigns = campaigns
+        self.reset()
+
+    def reset(self) -> None:
+        """Forgets the last attempt, before the question is asked again."""
         self.table: dict | None = None
         self.links: list[dict] = []
         self.calls: list[tuple[str, dict]] = []

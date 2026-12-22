@@ -6,6 +6,7 @@ Without a key, or when Gemini can't answer, the reply comes from the keyword mat
 """
 
 import logging
+import time
 
 from google import genai
 from google.genai import errors, types
@@ -19,6 +20,9 @@ logger = logging.getLogger("uvicorn.error")
 
 MAX_ROUNDS = 5
 TIMEOUT_MS = 30_000
+RETRY_AFTER_SECONDS = 2
+OVERLOADED = (500, 503)
+LIMIT_REACHED = 429
 
 INSTRUCTIONS = """You are the assistant inside RetainIQ, a tool that helps a business keep its customers.
 
@@ -53,6 +57,8 @@ def _explain(error: Exception) -> str:
             return "Gemini refused the API key. Check GEMINI_API_KEY in backend/.env, then restart the API."
         if error.code == 404:
             return f"Gemini has no model called {settings.gemini_model}. Check GEMINI_MODEL in backend/.env."
+        if error.code == 503:
+            return "Gemini is very busy right now. Try again in a few minutes."
         return f"Gemini had a problem (error {error.code})."
     return "Gemini couldn't be reached. Check the internet connection."
 
@@ -72,26 +78,53 @@ def ask_gemini(question: str, history: list[dict], tools: ToolBox | None, client
         thinking_config=types.ThinkingConfig(thinking_level="low"),
     )
     try:
-        client = client or make_client()
-        for _ in range(MAX_ROUNDS):
-            response = client.models.generate_content(model=settings.gemini_model, contents=contents, config=config)
-            calls = response.function_calls or []
-            if not calls or tools is None:
-                text = (response.text or "").strip()
-                if not text:
-                    raise AssistantError("Gemini sent an empty answer.")
-                return text
-            # Gemini remembers nothing between requests, so its own message goes back together with the results.
-            contents.append(response.candidates[0].content)
-            contents.append(types.Content(role="user", parts=[
-                types.Part(function_response=types.FunctionResponse(id=call.id, name=call.name, response=tools.run(call.name, dict(call.args or {}))))
-                for call in calls
-            ]))
+        return _with_fallback(client or make_client(), contents, config, tools)
     except AssistantError:
         raise
     except Exception as error:
         logger.warning("Gemini request failed: %s", error)
         raise AssistantError(_explain(error)) from error
+
+
+def _with_fallback(client: genai.Client, contents: list, config: types.GenerateContentConfig, tools: ToolBox | None) -> str:
+    """Tries the main model, the same one again if it was overloaded, then the fallback model."""
+    main, fallback = settings.gemini_model, settings.gemini_fallback_model
+    attempts = [main, main, fallback] if fallback and fallback != main else [main, main]
+    while True:
+        model = attempts.pop(0)
+        try:
+            # Each attempt starts from the question, because a model signs its own messages.
+            if tools:
+                tools.reset()
+            return _converse(client, model, list(contents), config, tools)
+        except errors.APIError as error:
+            if error.code == LIMIT_REACHED:
+                # Limits are per model, so asking the same one again can't help.
+                attempts = [other for other in attempts if other != model]
+            elif error.code not in OVERLOADED:
+                raise
+            if not attempts:
+                raise
+            logger.warning("%s answered with error %s. Trying %s.", model, error.code, attempts[0])
+            if error.code in OVERLOADED:
+                time.sleep(RETRY_AFTER_SECONDS)
+
+
+def _converse(client: genai.Client, model: str, contents: list, config: types.GenerateContentConfig, tools: ToolBox | None) -> str:
+    for _ in range(MAX_ROUNDS):
+        response = client.models.generate_content(model=model, contents=contents, config=config)
+        calls = response.function_calls or []
+        if not calls or tools is None:
+            text = (response.text or "").strip()
+            if not text:
+                raise AssistantError("Gemini sent an empty answer.")
+            return text
+        # Gemini remembers nothing between requests, so its own message goes back together with the results.
+        contents.append(response.candidates[0].content)
+        contents.append(types.Content(role="user", parts=[
+            types.Part(function_response=types.FunctionResponse(id=call.id, name=call.name, response=tools.run(call.name, dict(call.args or {}))))
+            for call in calls
+        ]))
     raise AssistantError("Gemini needed too many steps for this question.")
 
 
