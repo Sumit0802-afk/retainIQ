@@ -9,6 +9,10 @@ Customer Intelligence & Retention Engine for SaaS businesses.
 - `infra/`: local development infrastructure
 - `docs/`: architecture and methodology notes
 
+## Start it on Windows
+
+After the setup below is done once, double-click `Start RetainIQ.bat`. It starts the database, the API and the website, then opens the browser.
+
 ## Initial setup
 
 ### 1. Start PostgreSQL
