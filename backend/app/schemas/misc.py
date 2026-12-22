@@ -15,14 +15,23 @@ class ChatLink(CamelModel):
     href: str
 
 
+class ChatTurn(CamelModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=4000)
+
+
 class AssistantQuestion(CamelModel):
     question: str = Field(min_length=1, max_length=1000)
+    # Earlier messages of the same chat, oldest first, so follow-up questions make sense.
+    history: list[ChatTurn] = Field(default=[], max_length=10)
 
 
 class AssistantReply(CamelModel):
     text: str
     table: ChatTable | None = None
     links: list[ChatLink] | None = None
+    # Set when the reply did not come from Gemini, and says why.
+    note: str | None = None
 
 
 class ReportColumn(CamelModel):

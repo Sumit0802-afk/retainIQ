@@ -22,7 +22,7 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 | `GET /reports/{id}?range=` | `analytics`, `churn`, `ltv` or `revenue` report | Reports |
 | `GET /models` | Deployed churn and LTV models. Empty until one is trained | Model Monitor |
 | `GET /notifications` | Alerts for the bell | Header |
-| `POST /assistant/messages` | An answer to `{"question": "..."}` | AI Assistant |
+| `POST /assistant/messages` | An answer to `{"question": "...", "history": []}` | AI Assistant |
 
 `range` is `7d`, `30d`, `90d` or `12m`. Wrong values get a 422 response, and missing items get a 404.
 
@@ -33,12 +33,23 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 - **Calculations:** `app/services/analytics.py` copies `frontend/src/mocks/metrics.ts`, so the pages work the same way with sample data and with the API.
 - **Speed:** the API reads every customer once and keeps the result in memory for `CACHE_SECONDS` (5 minutes). After that it rebuilds in the background and keeps answering from the old copy. With 100,000 customers, a rebuild takes about 6 seconds and pages answer in under 1.5 seconds. After loading new data, restart the API to see it straight away.
 
+## The AI Assistant
+
+With `GEMINI_API_KEY` in `backend/.env`, `POST /assistant/messages` asks Gemini (`GEMINI_MODEL`, `gemini-3.8-flash` by default).
+
+1. Gemini gets the question, up to 10 earlier messages and the descriptions of 7 read-only tools in `app/services/assistant_tools.py`.
+2. It names the tools it needs. The API runs them on the same figures as the dashboards and sends the results back.
+3. Gemini words the answer. The table and links under it are built by the API, not by Gemini.
+
+Names, companies and figures from the tool results are sent to Google. Emails are not. Google may use what is sent on its free tier to improve its products, so use a paid key before loading real customer data.
+
+Without a key, or when Gemini fails, the reply comes from keyword matching, and `note` says why. To ask from the terminal and see which tools were used, run `python -m scripts.ask "Which customers should I call this week?"` in `backend`.
+
 ## What is not real yet
 
 - **No login.** Every request uses the workspace named by `ORGANIZATION_SLUG` (`demo-workspace`), and actions are recorded under its first admin.
 - **Nothing is sent to customers.** Creating a campaign saves it and fixes its audience: a random `holdoutPercent` share is held back for comparison. `POST /offers` writes an `offer.recorded` row in `audit_logs` and nothing else.
 - **Campaign results** appear only when `campaign_outcomes` has rows, and nothing writes those yet.
-- **The assistant** matches keywords and reads the live figures. It does not use Gemini yet.
 
 ## Tests
 

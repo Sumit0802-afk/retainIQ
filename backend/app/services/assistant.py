@@ -1,6 +1,6 @@
 """Keyword-matched answers read from the live data. Matches frontend/src/mocks/assistant.ts.
 
-This stands in for the Gemini summary planned in docs/architecture.md. It never invents a figure:
+The API uses these when no Gemini key is set, or when Gemini can't answer. It never invents a figure:
 every number comes from the same calculations as the dashboards.
 """
 

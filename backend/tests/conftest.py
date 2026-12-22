@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from pydantic import SecretStr
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
@@ -13,6 +14,12 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 
 BACKEND = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(autouse=True)
+def no_gemini_key(monkeypatch):
+    """Tests never use the key in your .env, so they cost nothing and need no internet."""
+    monkeypatch.setattr(settings, "gemini_api_key", SecretStr(""))
 
 
 @pytest.fixture(scope="session")

@@ -1,3 +1,4 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,6 +12,10 @@ class Settings(BaseSettings):
     organization_slug: str = "demo-workspace"
     # How long computed figures are reused before the database is read again.
     cache_seconds: int = 300
+
+    # The assistant uses Gemini when a key is set, and keyword matching otherwise.
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-3.8-flash"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

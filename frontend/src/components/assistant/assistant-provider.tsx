@@ -48,11 +48,11 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AssistantContextValue>(() => {
     const active = conversations.find((c) => c.id === activeId);
 
-    async function ask(id: string, question: string) {
+    async function ask(id: string, question: string, earlier: ChatMessage[]) {
       setPendingIds((ids) => [...ids, id]);
       let reply: ChatMessage;
       try {
-        reply = { ...(await askAssistant(question)), id: createId("msg"), role: "assistant", at: Date.now() };
+        reply = { ...(await askAssistant(question, earlier)), id: createId("msg"), role: "assistant", at: Date.now() };
       } catch {
         reply = { id: createId("msg"), role: "assistant", text: "That answer didn't load. Check your connection and try again.", failed: true, at: Date.now() };
       }
@@ -74,13 +74,13 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
         const id = active?.id ?? createId("chat");
         if (active) updateConversation(id, (messages) => [...messages, message]);
         else chatStore.set((state) => ({ activeId: id, conversations: [{ id, title: question.slice(0, 60), messages: [message], updatedAt: Date.now() }, ...state.conversations].slice(0, 30) }));
-        void ask(id, question);
+        void ask(id, question, active?.messages ?? []);
       },
       retry() {
         const question = active?.messages.findLast((m) => m.role === "user");
         if (!active || !question) return;
         updateConversation(active.id, (messages) => messages.filter((m) => !m.failed));
-        void ask(active.id, question.text);
+        void ask(active.id, question.text, active.messages.slice(0, active.messages.indexOf(question)));
       },
       select: (id) => chatStore.set((state) => ({ ...state, activeId: id })),
       remove: (id) => chatStore.set((state) => ({ activeId: state.activeId === id ? null : state.activeId, conversations: state.conversations.filter((c) => c.id !== id) })),

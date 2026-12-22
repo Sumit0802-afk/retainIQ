@@ -14,7 +14,7 @@ function ReplyTable({ table }: { table: ChatTable }) {
     <div className="scroll-slim mt-3 overflow-x-auto">
       <table className="tabular w-full text-sm">
         <thead><tr className="text-subtle">{table.columns.map((c, i) => <th key={c} scope="col" className={cn("pb-1.5 pr-3 font-medium last:pr-0", i ? "text-right" : "text-left")}>{c}</th>)}</tr></thead>
-        <tbody>{table.rows.map((row) => <tr key={row[0]} className="border-t border-border-strong/60">{row.map((cell, i) => <td key={i} className={cn("py-1.5 pr-3 last:pr-0", i ? "whitespace-nowrap text-right" : "text-left")}>{cell}</td>)}</tr>)}</tbody>
+        <tbody>{table.rows.map((row, r) => <tr key={r} className="border-t border-border-strong/60">{row.map((cell, i) => <td key={i} className={cn("py-1.5 pr-3 last:pr-0", i ? "whitespace-nowrap text-right" : "text-left")}>{cell}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
@@ -26,13 +26,14 @@ function Message({ message, onRetry }: { message: ChatMessage; onRetry?: () => v
     <li className={cn("flex", mine && "justify-end")}>
       <div className={cn("min-w-0 max-w-[92%] break-words rounded-xl px-3.5 py-2.5", mine ? "rounded-br-sm bg-primary-solid text-white" : "rounded-bl-sm bg-raised", message.failed && "border border-critical/50 bg-critical/10")}>
         <span className="sr-only">{mine ? "You: " : "Assistant: "}</span>
-        {message.text}
+        <span className="whitespace-pre-line">{message.text}</span>
         {message.table && <ReplyTable table={message.table} />}
         {message.links && (
           <p className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
             {message.links.map((link) => <Link key={link.href} href={link.href} className="rounded-sm font-medium text-primary-text underline-offset-4 hover:underline">{link.label}</Link>)}
           </p>
         )}
+        {message.note && <p className="mt-2.5 text-sm text-subtle">{message.note}</p>}
         {message.failed && onRetry && <Button variant="outline" size="sm" className="mt-2.5" onClick={onRetry}><RotateCcw />Try again</Button>}
       </div>
     </li>

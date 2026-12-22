@@ -258,6 +258,8 @@ export interface ChatMessage {
   text: string;
   table?: ChatTable;
   links?: { label: string; href: string }[];
+  /** Why the reply came from keyword matching and not from Gemini. */
+  note?: string;
   failed?: boolean;
   at: number;
 }
@@ -269,7 +271,7 @@ export interface Conversation {
   updatedAt: number;
 }
 
-export type AssistantReply = Pick<ChatMessage, "text" | "table" | "links">;
+export type AssistantReply = Pick<ChatMessage, "text" | "table" | "links" | "note">;
 
 export type ReportId = "analytics" | "churn" | "ltv" | "revenue";
 
