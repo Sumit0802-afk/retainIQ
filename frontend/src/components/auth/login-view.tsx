@@ -4,11 +4,13 @@ import "./login.css";
 import { useId, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, LockKeyhole, Mail, Moon, ShieldCheck, Sun } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ShyButton } from "@/components/auth/shy-button";
 import { LogoMark } from "@/components/sidebar/logo";
+import { useStore } from "@/lib/persistent-store";
+import { themeStore } from "@/lib/stores";
 import { login } from "@/services/account";
 
 const schema = z.object({
@@ -40,6 +42,16 @@ function LockScene() {
   );
 }
 
+/** The same setting as the switch in the app's header. */
+function ThemeSwitch() {
+  const light = useStore(themeStore) === "light";
+  return (
+    <button type="button" aria-label={light ? "Use dark theme" : "Use light theme"} onClick={() => themeStore.set(light ? "slate" : "light")} className="login-round login-theme">
+      {light ? <Moon className="size-4" aria-hidden /> : <Sun className="size-4" aria-hidden />}
+    </button>
+  );
+}
+
 function LoginField({ label, error, icon, children }: { label: string; error?: string; icon: ReactNode; children: (field: { id: string; "aria-invalid"?: boolean; "aria-describedby"?: string }) => ReactNode }) {
   const id = useId();
   return (
@@ -60,7 +72,7 @@ function ForgotPassword({ email, onBack }: { email: string; onBack: () => void }
   const address = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(email.trim()) ? email.trim() : "name@company.com";
   return (
     <section className="login-panel login-enter">
-      <p className="text-xs font-bold tracking-[0.24em] text-[#4a3fc0]">PASSWORD HELP</p>
+      <p className="text-xs font-bold tracking-[0.24em] text-[var(--link)]">PASSWORD HELP</p>
       <h1 className="mt-2 text-3xl font-bold tracking-[-0.02em]">Forgot your password?</h1>
       <p className="mt-2 text-[var(--soft-ink)]">RetainIQ can&apos;t email a reset link yet. Ask the person who set up your login to give you a new password. Your old one then stops working.</p>
       {process.env.NODE_ENV === "development" && (
@@ -94,12 +106,13 @@ export function LoginView() {
   }
 
   return (
-    <main className="login" data-theme="light">
+    <main className="login">
       <div className="login-card">
+        <ThemeSwitch />
         <LockScene />
         {forgot ? <ForgotPassword email={getValues("email")} onBack={() => setForgot(false)} /> : (
           <section className="login-panel login-enter">
-            <p className="text-xs font-bold tracking-[0.24em] text-[#4a3fc0]">AUTHENTICATION</p>
+            <p className="text-xs font-bold tracking-[0.24em] text-[var(--link)]">AUTHENTICATION</p>
             <h1 className="mt-2 text-4xl font-bold tracking-[-0.02em]">Welcome Back</h1>
             <p className="mt-1.5 text-[var(--soft-ink)]">Your secure workspace is just one step away.</p>
             <form method="post" noValidate onSubmit={handleSubmit(submit)} className="mt-6 grid gap-4">
