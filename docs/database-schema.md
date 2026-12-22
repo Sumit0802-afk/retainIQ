@@ -8,6 +8,7 @@ PostgreSQL 16. Models are in `backend/app/models`, and migrations are in `backen
 | --- | --- | --- |
 | `organizations` | A workspace | |
 | `users` | A person who signs in | `organizations` |
+| `user_sessions` | A browser that is signed in | `users` |
 | `audit_logs` | A recorded change | `organizations`, `users` |
 | `customers` | A customer | `organizations` |
 | `subscriptions` | A period on one plan | `customers` |

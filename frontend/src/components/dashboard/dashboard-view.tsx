@@ -16,9 +16,8 @@ import { Async } from "@/components/ui/states";
 import { useResource } from "@/hooks/use-resource";
 import { formatCurrency, formatNumber, formatPercent } from "@/lib/format";
 import { RANGE_LABELS } from "@/lib/labels";
-import { useStore } from "@/lib/persistent-store";
 import { DEFAULT_INPUTS } from "@/lib/simulate";
-import { profileStore } from "@/lib/stores";
+import { useAccount } from "@/lib/session";
 import { getDashboard } from "@/services/analytics";
 import type { DashboardData, DateRange, TimelinePoint } from "@/types";
 
@@ -82,12 +81,12 @@ function RevenueImpactCard({ impact }: { impact: DashboardData["revenueImpact"] 
 export function DashboardView() {
   const [range, setRange] = useState<DateRange>("30d");
   const resource = useResource(getDashboard, range);
-  const profile = useStore(profileStore);
+  const { user } = useAccount();
 
   return (
     <div className="flex gap-5">
       <div className="@container min-w-0 flex-1">
-        <PageHeader title={`Welcome back, ${profile.name.split(" ")[0]}`} description="Here is how your customer base is doing." actions={<RangeSelect value={range} onValueChange={setRange} />} />
+        <PageHeader title={`Welcome back, ${user.name.split(" ")[0]}`} description="Here is how your customer base is doing." actions={<RangeSelect value={range} onValueChange={setRange} />} />
         <Async resource={resource}>
           {(data) => (
             <div className="grid gap-4">

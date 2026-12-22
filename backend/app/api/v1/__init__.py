@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
-from app.api.v1.routes import analytics, campaigns, customers, health, insights
+from app.api.v1.routes import analytics, auth, campaigns, customers, health, insights
 
 router = APIRouter(prefix="/api/v1")
-for module in (health, customers, analytics, campaigns, insights):
+for module in (health, auth, customers, analytics, campaigns, insights):
     router.include_router(module.router)

@@ -26,7 +26,7 @@ def list_campaigns(db: Session = Depends(get_db), organization: Organization = D
 @router.post("/campaigns", response_model=CampaignOut, status_code=201)
 def create_campaign(
     data: CampaignInput, db: Session = Depends(get_db), organization: Organization = Depends(get_organization),
-    user: User | None = Depends(get_user), metrics: Metrics = Depends(get_metrics),
+    user: User = Depends(get_user), metrics: Metrics = Depends(get_metrics),
 ):
     """Saves the campaign and its audience. No customer is contacted."""
     campaign = service.create_campaign(db, organization.id, user, data, metrics)
@@ -42,7 +42,7 @@ def get_campaign(campaign_id: str, db: Session = Depends(get_db), organization: 
 @router.patch("/campaigns/{campaign_id}", status_code=204)
 def set_status(
     campaign_id: str, data: CampaignStatusUpdate, db: Session = Depends(get_db),
-    organization: Organization = Depends(get_organization), user: User | None = Depends(get_user),
+    organization: Organization = Depends(get_organization), user: User = Depends(get_user),
 ):
     campaign = _find(db, organization, campaign_id)
     service.log(db, organization.id, user, "campaign.status_changed", "campaign", campaign.id, {"from": service.value(campaign.status), "to": data.status})
@@ -53,7 +53,7 @@ def set_status(
 
 @router.delete("/campaigns/{campaign_id}", status_code=204)
 def delete_campaign(
-    campaign_id: str, db: Session = Depends(get_db), organization: Organization = Depends(get_organization), user: User | None = Depends(get_user),
+    campaign_id: str, db: Session = Depends(get_db), organization: Organization = Depends(get_organization), user: User = Depends(get_user),
 ):
     campaign = _find(db, organization, campaign_id)
     service.log(db, organization.id, user, "campaign.deleted", "campaign", campaign.id, {"name": campaign.name})
@@ -64,7 +64,7 @@ def delete_campaign(
 
 @router.post("/offers", status_code=204)
 def send_offer(
-    data: OfferInput, db: Session = Depends(get_db), organization: Organization = Depends(get_organization), user: User | None = Depends(get_user),
+    data: OfferInput, db: Session = Depends(get_db), organization: Organization = Depends(get_organization), user: User = Depends(get_user),
 ):
     """Records the offer. Nothing is sent to the customer yet."""
     customer = db.scalar(select(Customer).where(Customer.organization_id == organization.id, Customer.code == data.customer_id))

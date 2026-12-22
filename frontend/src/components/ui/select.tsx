@@ -28,7 +28,7 @@ export function Select<T extends string>({ value, onValueChange, options, icon: 
         )}
       >
         {Icon && <Icon className="size-4 shrink-0 text-subtle" aria-hidden />}
-        <span className="truncate"><Primitive.Value /></span>
+        <span className="truncate"><Primitive.Value placeholder="Choose" /></span>
         <ChevronDown className="ml-auto size-4 shrink-0 text-subtle" aria-hidden />
       </Primitive.Trigger>
       <Primitive.Portal>

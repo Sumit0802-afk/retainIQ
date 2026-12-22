@@ -12,8 +12,7 @@ import { Select } from "@/components/ui/select";
 import { SliderField } from "@/components/ui/slider";
 import { useResource } from "@/hooks/use-resource";
 import { formatNumber } from "@/lib/format";
-import { useStore } from "@/lib/persistent-store";
-import { profileStore } from "@/lib/stores";
+import { useAccount } from "@/lib/session";
 import { getSegments } from "@/services/analytics";
 import { createCampaign } from "@/services/campaigns";
 import type { Campaign, SegmentId } from "@/types";
@@ -50,7 +49,7 @@ interface CampaignFormProps {
 }
 
 function CampaignForm({ segment, onClose, onCreated }: CampaignFormProps) {
-  const profile = useStore(profileStore);
+  const { user } = useAccount();
   const segments = useResource(getSegments, undefined);
   const { control, register, handleSubmit, formState } = useForm<CampaignValues>({
     resolver: zodResolver(schema),
@@ -66,7 +65,7 @@ function CampaignForm({ segment, onClose, onCreated }: CampaignFormProps) {
 
   async function save(input: CampaignValues, status: "draft" | "scheduled") {
     try {
-      const campaign = await createCampaign({ ...input, discountPercent: input.offer === "Discount" ? input.discountPercent : 0, status }, profile.name);
+      const campaign = await createCampaign({ ...input, discountPercent: input.offer === "Discount" ? input.discountPercent : 0, status }, user.name);
       toast.success(status === "draft" ? "Draft saved." : "Campaign scheduled.");
       onCreated(campaign);
     } catch {

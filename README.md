@@ -29,6 +29,7 @@ pip install -r requirements.txt
 # macOS/Linux: cp .env.example .env
 alembic upgrade head       # create the tables
 python -m scripts.seed     # load 2,000 synthetic customers
+python -m scripts.create_user demo@retainiq.example --name "Demo User"   # asks you to choose a password
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -41,7 +42,7 @@ npm install
 npm run dev
 ```
 
-The frontend starts with sample data. To show the database instead, create `frontend/.env.local` with these two lines, then restart `npm run dev` while the API is running:
+The frontend starts with sample data. To show the database instead, create `frontend/.env.local` with these two lines, then restart `npm run dev` while the API is running. You then sign in with the user you created:
 
 ```
 NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1

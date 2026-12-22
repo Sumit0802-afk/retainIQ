@@ -1,25 +1,27 @@
-from fastapi import Depends, HTTPException
-from sqlalchemy import select
+from fastapi import Cookie, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
 from app.db.session import get_db
 from app.models import Organization, User
 from app.services.analytics import Metrics
+from app.services.auth import user_for_token
 from app.services.snapshot import get_snapshot
 
 
-def get_organization(db: Session = Depends(get_db)) -> Organization:
-    """Until login exists, every request works in one workspace, set by ORGANIZATION_SLUG."""
-    organization = db.scalar(select(Organization).where(Organization.slug == settings.organization_slug))
-    if organization is None:
-        raise HTTPException(503, f"The workspace '{settings.organization_slug}' doesn't exist. Run: python -m scripts.seed")
-    return organization
+SESSION_COOKIE = "retainiq_session"
 
 
-def get_user(db: Session = Depends(get_db), organization: Organization = Depends(get_organization)) -> User | None:
-    """Stands in for the signed-in user: the workspace's first admin."""
-    return db.scalar(select(User).where(User.organization_id == organization.id).order_by(User.role != "admin", User.id))
+def get_user(db: Session = Depends(get_db), token: str | None = Cookie(None, alias=SESSION_COOKIE)) -> User:
+    """The signed-in user. Every request that needs data goes through here."""
+    user = user_for_token(db, token) if token else None
+    if user is None:
+        raise HTTPException(401, "Sign in to continue.")
+    return user
+
+
+def get_organization(db: Session = Depends(get_db), user: User = Depends(get_user)) -> Organization:
+    """The signed-in user's company. It comes from their account, never from the request, so nobody can ask for another company's data."""
+    return db.get_one(Organization, user.organization_id)
 
 
 _metrics: dict[int, tuple[object, Metrics]] = {}

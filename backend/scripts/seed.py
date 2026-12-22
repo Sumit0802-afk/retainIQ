@@ -2,7 +2,7 @@
 
     python -m scripts.seed                    2,000 customers
     python -m scripts.seed --customers 100000
-    python -m scripts.seed --reset            delete the demo workspace, then fill it again
+    python -m scripts.seed --reset            replace the demo customers, and keep the logins
 
 Only the demo workspace is ever touched. No predictions are written, because no model exists yet.
 """
@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import engine
-from app.models import Customer, Organization, User
+from app.models import AuditLog, Campaign, Customer, ModelRun, Organization, User
 from app.models.enums import UserRole
 from app.services.customer_features import build_customer_features
 
@@ -151,12 +151,15 @@ def seed(session: Session, customers: int, seed_value: int, today: date, reset: 
     if existing and not reset:
         raise SystemExit("The demo workspace already has data. Add --reset to delete it and start again.")
     if existing:
-        session.execute(delete(Organization).where(Organization.id == existing.id))
-
-    organization = Organization(name="RetainIQ Demo Workspace", slug=DEMO_SLUG, website="https://retainiq.example", industry="Software", company_size="11 to 50")
-    session.add(organization)
-    session.flush()
-    session.add(User(organization_id=organization.id, email="sumit@retainiq.example", full_name="Sumit Bhamu", role=UserRole.ADMIN))
+        # The company and its users stay, so nobody loses their login.
+        organization = existing
+        for table in (Campaign, ModelRun, AuditLog, Customer):
+            session.execute(delete(table).where(table.organization_id == organization.id))
+    else:
+        organization = Organization(name="RetainIQ Demo Workspace", slug=DEMO_SLUG, website="https://retainiq.example", industry="Software", company_size="11 to 50")
+        session.add(organization)
+        session.flush()
+        session.add(User(organization_id=organization.id, email="sumit@retainiq.example", full_name="Sumit Bhamu", role=UserRole.ADMIN))
     session.flush()
 
     rng = random.Random(seed_value)
@@ -174,7 +177,7 @@ def main() -> None:
     parser.add_argument("--customers", type=int, default=2000)
     parser.add_argument("--seed", type=int, default=42, help="same seed and date, same data")
     parser.add_argument("--today", type=date.fromisoformat, default=datetime.now(timezone.utc).date(), help="last day of history, YYYY-MM-DD")
-    parser.add_argument("--reset", action="store_true", help="delete the demo workspace first")
+    parser.add_argument("--reset", action="store_true", help="delete the demo workspace's customers and campaigns first")
     args = parser.parse_args()
     if args.customers < 1:
         parser.error("--customers must be 1 or more")

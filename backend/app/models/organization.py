@@ -30,9 +30,21 @@ class User(IdMixin, TimestampMixin, Base):
     full_name: Mapped[str] = mapped_column(String(120))
     role: Mapped[UserRole] = mapped_column(choice(UserRole, "role"), server_default=UserRole.MEMBER.value)
     phone: Mapped[str | None] = mapped_column(String(20))
-    # Holds a hash only, never a password. Empty until login is built.
+    # Holds a hash only, never a password. Without one, the user can't sign in.
     password_hash: Mapped[str | None] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(server_default=text("true"))
+
+
+class UserSession(IdMixin, Base):
+    """One signed-in browser. Deleting the row signs it out."""
+
+    __tablename__ = "user_sessions"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # The browser has the token itself. A copy of this table can't be used to sign in.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class AuditLog(IdMixin, Base):

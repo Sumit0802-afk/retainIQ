@@ -9,6 +9,10 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 | `GET /health` | `{"status": "healthy"}`, without touching the database | Checks |
 | `GET /health/database` | `connected` or `unreachable` | Checks |
 | `GET /meta` | Snapshot date, customer counts and where scores come from | Checks |
+| `POST /auth/login` | Signs in with `{"email": "...", "password": "..."}`, and sets the login cookie | Login page |
+| `POST /auth/logout` | Signs out | Account menu |
+| `GET, PATCH /auth/me` | The signed-in user and their company, or a new name and phone | Every page, Settings |
+| `PATCH /auth/organization` | Changes the company's details. Admins only | Settings |
 | `GET /customers` | One page of customers. Query: `search`, `plan`, `status`, `risk`, `segment`, `page`, `page_size` (up to 200), `sort`, `direction` | Customers, search |
 | `GET /customers/{id}` | One customer, by code such as `CUST0000001` | Customer page |
 | `GET /analytics/dashboard?range=` | KPIs, growth, plans, top at-risk customers, revenue impact | Dashboard |
@@ -25,6 +29,25 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 | `POST /assistant/messages` | An answer to `{"question": "...", "history": []}` | AI Assistant |
 
 `range` is `7d`, `30d`, `90d` or `12m`. Wrong values get a 422 response, and missing items get a 404.
+
+Every endpoint needs a login, except `/health`, `/health/database`, `/auth/login` and `/auth/logout`. Without one, the reply is a 401.
+
+## Login and companies
+
+- **One company each:** a user belongs to one organization. The API takes the organization from the signed-in user, never from the request, so nobody can ask for another company's data. Another company's customer or campaign gets a 404.
+- **Passwords** are stored as scrypt hashes with a random salt, never as text.
+- **Sessions:** the browser gets a random token in an HttpOnly cookie, which JavaScript can't read. `user_sessions` stores only the token's hash. A session lasts `SESSION_DAYS` (7 days), and signing out deletes it.
+- **Guessing:** after 5 wrong passwords for one email from one address, that pair is blocked for 15 minutes. The count is in memory, so restarting the API clears it.
+- **When you deploy:** set `APP_ENV=production`, so the cookie is only sent over HTTPS. Put the website and the API on the same domain, such as `app.example.com` and `api.example.com`, because browsers don't send this cookie between unrelated domains.
+
+There is no signup page. Create users in `backend`:
+
+```bash
+python -m scripts.create_user demo@retainiq.example --name "Demo User"
+python -m scripts.create_user owner@acme.example --name "Asha Rao" --company "Acme"
+```
+
+The script asks for the password. Run it again with the same email to set a new password, which also signs that user out everywhere.
 
 ## Where the figures come from
 
@@ -49,7 +72,8 @@ Without a key, or when Gemini fails, the reply comes from keyword matching, and 
 
 ## What is not real yet
 
-- **No login.** Every request uses the workspace named by `ORGANIZATION_SLUG` (`demo-workspace`), and actions are recorded under its first admin.
+- **A new company starts empty.** Importing its customers is not built yet, so only the demo workspace has data.
+- **No signup, Google login or "forgot password".** Use `scripts.create_user`.
 - **Nothing is sent to customers.** Creating a campaign saves it and fixes its audience: a random `holdoutPercent` share is held back for comparison. `POST /offers` writes an `offer.recorded` row in `audit_logs` and nothing else.
 - **Campaign results** appear only when `campaign_outcomes` has rows, and nothing writes those yet.
 

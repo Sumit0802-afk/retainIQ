@@ -16,7 +16,7 @@ from app.services.snapshot import refresh_in_background
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    """Starts working out the figures straight away, so the first page loads quickly."""
+    """Starts working out the demo workspace's figures straight away, so its first page loads quickly."""
     try:
         with SessionLocal() as session:
             organization_id = session.scalar(select(Organization.id).where(Organization.slug == settings.organization_slug))
@@ -36,6 +36,8 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
+    # Lets the website send its login cookie. Only the listed websites may do so.
+    allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )

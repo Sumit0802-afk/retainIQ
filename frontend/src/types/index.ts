@@ -338,9 +338,17 @@ export interface AppNotification {
 
 export interface ProfileSettings {
   name: string;
-  email: string;
-  role: string;
   phone: string;
+}
+
+export type UserRole = "admin" | "member" | "viewer";
+
+/** The signed-in user and the company they belong to. */
+export interface Account {
+  user: ProfileSettings & { id: number; email: string; role: UserRole };
+  organization: OrganizationSettings & { id: number };
+  /** False until the company has at least one customer. */
+  hasData: boolean;
 }
 
 export interface OrganizationSettings {

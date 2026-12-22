@@ -1,21 +1,27 @@
 "use client";
 
 import { Suspense, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { Database } from "lucide-react";
 import { Toaster } from "sonner";
 import { AssistantProvider } from "@/components/assistant/assistant-provider";
 import { Header } from "@/components/header/header";
 import { MobileNav, Sidebar } from "@/components/sidebar/sidebar";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/states";
 import { useStore } from "@/lib/persistent-store";
+import { safeNextPath, useSession } from "@/lib/session";
 import { themeStore } from "@/lib/stores";
+import { loadSession } from "@/services/account";
+import type { Account } from "@/types";
 
-export function AppShell({ children }: { children: ReactNode }) {
+const LOGIN_PATH = "/login";
+
+function SignedInShell({ account, children }: { account: Account; children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
-  const theme = useStore(themeStore);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
-
+  const pathname = usePathname();
   return (
     <AssistantProvider>
       <a href="#content" className="sr-only z-60 rounded-lg bg-primary-solid px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to content</a>
@@ -25,11 +31,63 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 flex-col">
           <Header onOpenNav={() => setNavOpen(true)} />
           <main id="content" data-print="page" className="mx-auto w-full max-w-[1680px] flex-1 px-4 pb-10 pt-5 sm:px-6">
-            <Suspense>{children}</Suspense>
+            {account.hasData || pathname === "/settings" ? <Suspense>{children}</Suspense> : (
+              <Card>
+                <EmptyState icon={Database} title={`${account.organization.name} has no customers yet`} description="Your dashboards and scores appear here once your company's customer data is added." action={<Button asChild variant="outline"><Link href="/settings?tab=organization">Open organization settings</Link></Button>} />
+              </Card>
+            )}
           </main>
         </div>
       </div>
-      <Toaster position="top-center" offset={76} mobileOffset={76} theme={theme === "light" ? "light" : "dark"} toastOptions={{ style: { background: "var(--card)", borderColor: "var(--border-strong)", color: "var(--foreground)", fontFamily: "var(--font-sans)", fontSize: "0.9375rem" } }} />
     </AssistantProvider>
+  );
+}
+
+/** Decides between the login page and the app. The API checks every request itself, so this is not what protects the data. */
+export function AppShell({ children }: { children: ReactNode }) {
+  const theme = useStore(themeStore);
+  const session = useSession();
+  const pathname = usePathname();
+  const router = useRouter();
+  const onLogin = pathname === LOGIN_PATH;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    void loadSession();
+    // Someone may have signed out, or in as another user, in a different tab.
+    const recheck = () => document.visibilityState === "visible" && void loadSession();
+    document.addEventListener("visibilitychange", recheck);
+    return () => document.removeEventListener("visibilitychange", recheck);
+  }, []);
+
+  useEffect(() => {
+    if (session.status === "signed-out" && !onLogin) {
+      const wanted = window.location.pathname + window.location.search;
+      router.replace(wanted === "/dashboard" ? LOGIN_PATH : `${LOGIN_PATH}?next=${encodeURIComponent(wanted)}`);
+    }
+    if (session.status === "signed-in" && onLogin) router.replace(safeNextPath(new URLSearchParams(window.location.search).get("next")));
+  }, [session.status, onLogin, router]);
+
+  let content: ReactNode;
+  if (session.status === "unreachable") {
+    content = (
+      <main className="mx-auto max-w-lg px-4 py-20">
+        <Card role="alert"><EmptyState title="RetainIQ can't be reached" description="Check that the API and the database are running, then try again." action={<Button variant="outline" onClick={() => void loadSession()}>Try again</Button>} /></Card>
+      </main>
+    );
+  } else if (onLogin && session.status === "signed-out") content = children;
+  else if (!onLogin && session.status === "signed-in") {
+    // The key starts every page afresh when the user changes.
+    content = <SignedInShell key={session.account.user.id} account={session.account}>{children}</SignedInShell>;
+  } else content = <p role="status" className="sr-only">Loading</p>;
+
+  return (
+    <>
+      {content}
+      <Toaster position="top-center" offset={76} mobileOffset={76} theme={theme === "light" ? "light" : "dark"} toastOptions={{ style: { background: "var(--card)", borderColor: "var(--border-strong)", color: "var(--foreground)", fontFamily: "var(--font-sans)", fontSize: "0.9375rem" } }} />
+    </>
   );
 }

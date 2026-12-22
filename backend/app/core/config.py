@@ -8,10 +8,12 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://retainiq:local_dev_password@127.0.0.1:15432/retainiq"
     # Comma-separated list of websites allowed to call the API.
     cors_origins: str = "http://localhost:3000"
-    # Until login exists, every request reads this workspace.
+    # The demo workspace, used by the scripts. Website requests use the signed-in user's company instead.
     organization_slug: str = "demo-workspace"
     # How long computed figures are reused before the database is read again.
     cache_seconds: int = 300
+    # How long someone stays signed in.
+    session_days: int = 7
 
     # The assistant uses Gemini when a key is set, and keyword matching otherwise.
     # Flash-Lite comes first because it answers fastest, and the tools do the hard part.

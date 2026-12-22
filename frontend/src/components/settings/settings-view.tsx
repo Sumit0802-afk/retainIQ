@@ -16,23 +16,23 @@ import { SliderField } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { TabList, TabPanel, Tabs } from "@/components/ui/tabs";
 import { useStore } from "@/lib/persistent-store";
-import { notificationSettingsStore, organizationStore, profileStore, themeStore, type Theme } from "@/lib/stores";
+import { useAccount } from "@/lib/session";
+import { notificationSettingsStore, themeStore, type Theme } from "@/lib/stores";
 import { cn } from "@/lib/utils";
-import type { NotificationSettings, OrganizationSettings, ProfileSettings } from "@/types";
+import { updateOrganization, updateProfile } from "@/services/account";
+import type { NotificationSettings, OrganizationSettings, ProfileSettings, UserRole } from "@/types";
 
 const TABS = [{ value: "profile", label: "Profile" }, { value: "organization", label: "Organization" }, { value: "notifications", label: "Notifications" }, { value: "appearance", label: "Appearance" }] as const;
 type Tab = (typeof TABS)[number]["value"];
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, "Enter your name.").max(60, "Keep your name under 60 characters."),
-  email: z.email("Enter a valid email address, like name@company.com."),
-  role: z.string().trim().min(2, "Enter your role.").max(60, "Keep your role under 60 characters."),
   phone: z.string().trim().regex(/^$|^\+?[\d\s-]{8,16}$/, "Enter 8 to 16 digits, or leave this empty."),
 });
 
 const organizationSchema = z.object({
   name: z.string().trim().min(2, "Enter your organization's name.").max(80, "Keep the name under 80 characters."),
-  website: z.url({ protocol: /^https?$/, error: "Enter a full address, like https://company.com." }),
+  website: z.union([z.literal(""), z.url({ protocol: /^https?$/ })], { error: "Enter a full address, like https://company.com, or leave this empty." }),
   industry: z.string(),
   size: z.string(),
   timezone: z.string(),
@@ -43,52 +43,65 @@ const INDUSTRIES = toOptions(["Software", "Financial services", "Education", "He
 const SIZES = toOptions(["1 to 10", "11 to 50", "51 to 200", "201 to 1,000", "Over 1,000"]);
 const TIMEZONES = [{ value: "Asia/Kolkata", label: "India (GMT+5:30)" }, { value: "Asia/Singapore", label: "Singapore (GMT+8)" }, { value: "Asia/Dubai", label: "Dubai (GMT+4)" }, { value: "Europe/London", label: "London" }, { value: "America/New_York", label: "New York" }];
 
-function SaveBar({ dirty, onDiscard }: { dirty: boolean; onDiscard: () => void }) {
+const ROLES: Record<UserRole, string> = { admin: "Admin", member: "Member", viewer: "Viewer" };
+
+async function save(action: Promise<void>, done: string) {
+  try {
+    await action;
+    toast.success(done);
+  } catch (error) {
+    toast.error(error instanceof Error ? error.message : "Your changes weren't saved. Try again.");
+  }
+}
+
+function SaveBar({ dirty, saving, onDiscard }: { dirty: boolean; saving: boolean; onDiscard: () => void }) {
   return (
     <div className="flex items-center justify-end gap-2 border-t px-5 py-3">
       {dirty && <Button variant="ghost" onClick={onDiscard}>Discard changes</Button>}
-      <Button type="submit" disabled={!dirty}>Save changes</Button>
+      <Button type="submit" disabled={!dirty || saving}>Save changes</Button>
     </div>
   );
 }
 
 function ProfileForm() {
-  const profile = useStore(profileStore);
-  const { register, handleSubmit, reset, formState: { errors, isDirty } } = useForm<ProfileSettings>({ resolver: zodResolver(profileSchema), values: profile });
+  const { user } = useAccount();
+  const { register, handleSubmit, reset, formState: { errors, isDirty, isSubmitting } } = useForm<ProfileSettings>({ resolver: zodResolver(profileSchema), values: { name: user.name, phone: user.phone } });
   return (
     <Card>
-      <form noValidate onSubmit={handleSubmit((v) => { profileStore.set(v); toast.success("Profile saved."); })}>
+      <form noValidate onSubmit={handleSubmit((v) => save(updateProfile(v), "Profile saved."))}>
         <CardHeader title="Your profile" description="Your name appears in the sidebar and on campaigns you create." />
         <div className="grid gap-4 p-5 sm:grid-cols-2">
           <Field label="Full name" error={errors.name?.message}><Input autoComplete="name" {...register("name")} /></Field>
-          <Field label="Role" error={errors.role?.message}><Input autoComplete="organization-title" {...register("role")} /></Field>
-          <Field label="Email" error={errors.email?.message}><Input type="email" autoComplete="email" {...register("email")} /></Field>
+          <Field label="Role"><Input value={ROLES[user.role]} readOnly disabled className="opacity-70" /></Field>
+          <Field label="Email" hint="You sign in with this email."><Input value={user.email} readOnly disabled className="opacity-70" /></Field>
           <Field label="Phone (optional)" error={errors.phone?.message}><Input type="tel" autoComplete="tel" {...register("phone")} /></Field>
         </div>
-        <SaveBar dirty={isDirty} onDiscard={() => reset()} />
+        <SaveBar dirty={isDirty} saving={isSubmitting} onDiscard={() => reset()} />
       </form>
     </Card>
   );
 }
 
 function OrganizationForm() {
-  const organization = useStore(organizationStore);
-  const { control, register, handleSubmit, reset, formState: { errors, isDirty } } = useForm<OrganizationSettings>({ resolver: zodResolver(organizationSchema), values: organization });
+  const { organization, user } = useAccount();
+  const readOnly = user.role !== "admin";
+  const { name, website, industry, size, timezone } = organization;
+  const { control, register, handleSubmit, reset, formState: { errors, isDirty, isSubmitting } } = useForm<OrganizationSettings>({ resolver: zodResolver(organizationSchema), values: { name, website, industry, size, timezone } });
   const choice = (name: "industry" | "size" | "timezone", label: string, options: { value: string; label: string }[]) => (
     <Controller control={control} name={name} render={({ field }) => <Field label={label}><Select value={field.value} onValueChange={field.onChange} options={options} className="w-full" /></Field>} />
   );
   return (
     <Card>
-      <form noValidate onSubmit={handleSubmit((v) => { organizationStore.set(v); toast.success("Organization saved."); })}>
-        <CardHeader title="Organization" description="Details shared by everyone in your workspace." />
-        <div className="grid gap-4 p-5 sm:grid-cols-2">
+      <form noValidate onSubmit={handleSubmit((v) => save(updateOrganization(v), "Organization saved."))}>
+        <CardHeader title="Organization" description={readOnly ? "Only an admin can change these details." : "Details shared by everyone in your workspace."} />
+        <fieldset disabled={readOnly} className={cn("grid gap-4 p-5 sm:grid-cols-2", readOnly && "opacity-70")}>
           <Field label="Name" error={errors.name?.message}><Input autoComplete="organization" {...register("name")} /></Field>
           <Field label="Website" error={errors.website?.message}><Input type="url" autoComplete="url" {...register("website")} /></Field>
           {choice("industry", "Industry", INDUSTRIES)}
           {choice("size", "Company size", SIZES)}
           {choice("timezone", "Time zone", TIMEZONES)}
-        </div>
-        <SaveBar dirty={isDirty} onDiscard={() => reset()} />
+        </fieldset>
+        {!readOnly && <SaveBar dirty={isDirty} saving={isSubmitting} onDiscard={() => reset()} />}
       </form>
     </Card>
   );

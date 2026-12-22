@@ -2,16 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Building2, ChevronsUpDown, PanelLeftClose, PanelLeftOpen, Palette, UserRound } from "lucide-react";
+import { toast } from "sonner";
+import { Building2, ChevronsUpDown, LogOut, PanelLeftClose, PanelLeftOpen, Palette, UserRound } from "lucide-react";
 import { LogoMark } from "@/components/sidebar/logo";
 import { NAV_GROUPS } from "@/components/sidebar/navigation";
 import { Avatar } from "@/components/customers/avatar";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { Menu, MenuItem } from "@/components/ui/menu";
+import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { useStore } from "@/lib/persistent-store";
-import { profileStore, sidebarStore } from "@/lib/stores";
+import { useAccount } from "@/lib/session";
+import { sidebarStore } from "@/lib/stores";
 import { cn } from "@/lib/utils";
+import { logout } from "@/services/account";
+import { isMock } from "@/services/client";
 
 function Brand({ collapsed }: { collapsed?: boolean }) {
   return (
@@ -57,20 +61,21 @@ function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?:
 }
 
 function ProfileMenu({ collapsed }: { collapsed?: boolean }) {
-  const profile = useStore(profileStore);
+  const { user, organization } = useAccount();
+  const signOut = () => void logout().catch(() => toast.error("You are still signed in. Check that the API is running, then try again."));
   return (
     <div className="border-t p-3">
       <Menu
         side="top"
         align="start"
         trigger={
-          <button type="button" aria-label={`Account menu for ${profile.name}`} className={cn("flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-raised/60 focus-visible:outline-offset-[-2px]", collapsed && "justify-center")}>
-            <Avatar name={profile.name} />
+          <button type="button" aria-label={`Account menu for ${user.name}`} className={cn("flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition-colors hover:bg-raised/60 focus-visible:outline-offset-[-2px]", collapsed && "justify-center")}>
+            <Avatar name={user.name} />
             {!collapsed && (
               <>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium leading-tight">{profile.name}</span>
-                  <span className="block truncate text-sm text-subtle">{profile.role}</span>
+                  <span className="block truncate font-medium leading-tight">{user.name}</span>
+                  <span className="block truncate text-sm text-subtle">{organization.name}</span>
                 </span>
                 <ChevronsUpDown className="size-4 text-subtle" aria-hidden />
               </>
@@ -81,6 +86,12 @@ function ProfileMenu({ collapsed }: { collapsed?: boolean }) {
         <MenuItem asChild><Link href="/settings?tab=profile"><UserRound />Profile</Link></MenuItem>
         <MenuItem asChild><Link href="/settings?tab=organization"><Building2 />Organization</Link></MenuItem>
         <MenuItem asChild><Link href="/settings?tab=appearance"><Palette />Appearance</Link></MenuItem>
+        {!isMock && (
+          <>
+            <MenuSeparator />
+            <MenuItem onSelect={signOut}><LogOut />Sign out</MenuItem>
+          </>
+        )}
       </Menu>
     </div>
   );

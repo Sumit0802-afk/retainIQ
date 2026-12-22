@@ -7,9 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app.api.deps import get_db
+from app.api.deps import SESSION_COOKIE, get_db
 from app.main import app
-from app.models import AuditLog, CampaignAssignment, CampaignOutcome, ChurnPrediction, Customer, ModelRun, Organization
+from app.models import AuditLog, CampaignAssignment, CampaignOutcome, ChurnPrediction, Customer, ModelRun, Organization, User
+from app.services.auth import start_session
 from app.services.formatting import format_currency, format_number
 from app.services.scoring import Signals, band_for, baseline_churn
 from app.services.snapshot import clear_snapshots
@@ -29,7 +30,7 @@ def client(db):
     db.flush()
     clear_snapshots()
     app.dependency_overrides[get_db] = lambda: db
-    yield TestClient(app)
+    yield TestClient(app, cookies={SESSION_COOKIE: start_session(db, db.scalar(select(User)))})
     app.dependency_overrides.clear()
     clear_snapshots()
 
@@ -238,7 +239,7 @@ def test_stopped_database_gives_a_clear_message():
 
     app.dependency_overrides[get_db] = unreachable
     try:
-        response = TestClient(app).get("/api/v1/campaigns")
+        response = TestClient(app, cookies={SESSION_COOKIE: "any"}).get("/api/v1/campaigns")
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == 503 and "Docker" in response.json()["detail"]
