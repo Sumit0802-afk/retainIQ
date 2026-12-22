@@ -12,12 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/states";
 import { useStore } from "@/lib/persistent-store";
-import { safeNextPath, useSession } from "@/lib/session";
+import { AUTH_PATHS, safeNextPath, useSession } from "@/lib/session";
 import { themeStore } from "@/lib/stores";
 import { loadSession } from "@/services/account";
 import type { Account } from "@/types";
 
 const LOGIN_PATH = "/login";
+/** Anyone can read these, signed in or not. */
+const OPEN_PATHS = ["/terms", "/privacy"];
 
 function SignedInShell({ account, children }: { account: Account; children: ReactNode }) {
   const [navOpen, setNavOpen] = useState(false);
@@ -49,7 +51,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const session = useSession();
   const pathname = usePathname();
   const router = useRouter();
-  const onLogin = pathname === LOGIN_PATH;
+  const onLogin = AUTH_PATHS.includes(pathname);
+  const isOpen = OPEN_PATHS.includes(pathname);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -64,15 +67,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (session.status === "signed-out" && !onLogin) {
+    if (session.status === "signed-out" && !onLogin && !isOpen) {
       const wanted = window.location.pathname + window.location.search;
       router.replace(wanted === "/dashboard" ? LOGIN_PATH : `${LOGIN_PATH}?next=${encodeURIComponent(wanted)}`);
     }
     if (session.status === "signed-in" && onLogin) router.replace(safeNextPath(new URLSearchParams(window.location.search).get("next")));
-  }, [session.status, onLogin, router]);
+  }, [session.status, onLogin, isOpen, router]);
 
   let content: ReactNode;
-  if (session.status === "unreachable") {
+  if (isOpen) content = children;
+  else if (session.status === "unreachable") {
     content = (
       <main className="mx-auto max-w-lg px-4 py-20">
         <Card role="alert"><EmptyState title="RetainIQ can't be reached" description="Check that the API and the database are running, then try again." action={<Button variant="outline" onClick={() => void loadSession()}>Try again</Button>} /></Card>

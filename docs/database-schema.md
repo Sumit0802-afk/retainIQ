@@ -9,6 +9,10 @@ PostgreSQL 16. Models are in `backend/app/models`, and migrations are in `backen
 | `organizations` | A workspace | |
 | `users` | A person who signs in | `organizations` |
 | `user_sessions` | A browser that is signed in | `users` |
+| `auth_codes` | A code sent to a person, stored as a hash | `users` |
+| `password_history` | An earlier password hash, so it can't be reused | `users` |
+| `login_events` | A sign-in or a failed try | `users` |
+| `oauth_accounts` | A linked Google or GitHub account | `users` |
 | `audit_logs` | A recorded change | `organizations`, `users` |
 | `customers` | A customer | `organizations` |
 | `subscriptions` | A period on one plan | `customers` |

@@ -8,6 +8,9 @@ export type Session =
   | { status: "signed-out" }
   | { status: "signed-in"; account: Account };
 
+/** Pages for people who are not signed in. */
+export const AUTH_PATHS = ["/login", "/signup", "/forgot-password", "/reset-password"];
+
 const LOADING: Session = { status: "loading" };
 const listeners = new Set<() => void>();
 let session: Session = LOADING;
@@ -43,5 +46,5 @@ export function useAccount(): Account {
 
 /** Where to go after signing in. Only pages of this website are allowed, never another address. */
 export function safeNextPath(next: string | null) {
-  return next && /^\/(?![/\\])/.test(next) && !next.startsWith("/login") ? next : "/dashboard";
+  return next && /^\/(?![/\\])/.test(next) && !AUTH_PATHS.some((path) => next.startsWith(path)) ? next : "/dashboard";
 }

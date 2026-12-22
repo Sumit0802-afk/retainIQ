@@ -47,6 +47,17 @@ Write-Host 'Starting RetainIQ. This can take a minute or two.'
 
 if (-not (Test-Path $python)) { Stop-WithMessage 'The backend is not set up on this computer yet. Follow "Backend" in README.md first.' }
 if (-not (Test-Path (Join-Path $frontend 'node_modules'))) { Stop-WithMessage 'The website is not set up on this computer yet. Follow "Frontend" in README.md first.' }
+# Installs any new website packages that came with the latest code.
+$installed = Join-Path $frontend 'node_modules\.package-lock.json'
+if (-not (Test-Path $installed) -or (Get-Item (Join-Path $frontend 'package-lock.json')).LastWriteTime -gt (Get-Item -Force $installed).LastWriteTime) {
+    Write-Host 'Installing new website packages. This happens only after an update.'
+    Push-Location $frontend
+    npm.cmd install --no-audit --no-fund
+    $done = $LASTEXITCODE -eq 0
+    if ($done) { (Get-Item -Force $installed).LastWriteTime = Get-Date }
+    Pop-Location
+    if (-not $done) { Stop-WithMessage 'The website packages could not be installed. Check your internet connection, then start RetainIQ again.' }
+}
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Stop-WithMessage 'Docker Desktop is not installed. The database needs it.' }
 
 Write-Host '1 of 3  Database'

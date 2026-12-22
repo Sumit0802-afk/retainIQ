@@ -1,14 +1,18 @@
-from fastapi import Cookie, Depends, HTTPException
+from fastapi import Cookie, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models import Organization, User
 from app.services.analytics import Metrics
-from app.services.auth import user_for_token
+from app.services.auth import Visitor, device_name, user_for_token
 from app.services.snapshot import get_snapshot
 
 
 SESSION_COOKIE = "retainiq_session"
+
+
+def get_visitor(request: Request) -> Visitor:
+    return Visitor(device_name(request.headers.get("user-agent", "")), request.client.host if request.client else None)
 
 
 def get_user(db: Session = Depends(get_db), token: str | None = Cookie(None, alias=SESSION_COOKIE)) -> User:
@@ -16,6 +20,19 @@ def get_user(db: Session = Depends(get_db), token: str | None = Cookie(None, ali
     user = user_for_token(db, token) if token else None
     if user is None:
         raise HTTPException(401, "Sign in to continue.")
+    return user
+
+
+def get_editor(user: User = Depends(get_user)) -> User:
+    """For anything that changes data. Viewers can only look."""
+    if user.role == "viewer":
+        raise HTTPException(403, "Your account can view data but not change it.")
+    return user
+
+
+def get_admin(user: User = Depends(get_user)) -> User:
+    if user.role != "admin":
+        raise HTTPException(403, "Only an admin can change this.")
     return user
 
 

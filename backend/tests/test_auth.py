@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, update
 
 from app.api.deps import SESSION_COOKIE, get_db
-from app.core.security import hash_password, login_limiter, verify_password
+from app.core.security import account_limiter, hash_password, login_limiter, request_limiter, two_factor_limiter, verify_password
 from app.main import app
 from app.models import Customer, Subscription, User, UserSession
 from app.services.snapshot import clear_snapshots
@@ -16,7 +16,9 @@ from scripts.seed import seed
 from tests.test_api import CAMPAIGN
 
 PASSWORD = "correct horse battery"
-OPEN_PATHS = {"/api/v1/health", "/api/v1/health/database", "/api/v1/auth/login", "/api/v1/auth/logout"}
+OPEN_PATHS = {"/api/v1/health", "/api/v1/health/database"} | {f"/api/v1/auth/{p}" for p in (
+    "options", "username", "signup", "signup/contact", "verify-email", "verify-email/resend", "login", "login/code", "login/code/check", "login/two-factor", "logout",
+    "password/forgot", "password/check", "password/reset")}
 
 
 @pytest.fixture
@@ -25,17 +27,19 @@ def api(db):
     for email, name, company in [("asha@acme.example", "Asha Rao", "Acme"), ("ravi@zenith.example", "Ravi Shah", "Zenith")]:
         create_user(db, email, PASSWORD, name, company)
     clear_snapshots()
-    login_limiter.clear()
+    for limiter in (login_limiter, account_limiter, two_factor_limiter, request_limiter):
+        limiter.clear()
     app.dependency_overrides[get_db] = lambda: db
     yield lambda: TestClient(app)
     app.dependency_overrides.clear()
     clear_snapshots()
-    login_limiter.clear()
+    for limiter in (login_limiter, account_limiter, two_factor_limiter, request_limiter):
+        limiter.clear()
 
 
 def sign_in(api, email, password=PASSWORD):
     browser = api()
-    return browser, browser.post("/api/v1/auth/login", json={"email": email, "password": password})
+    return browser, browser.post("/api/v1/auth/login", json={"identifier": email, "password": password})
 
 
 def add_customers(db, email, *codes):
@@ -62,16 +66,17 @@ def test_every_endpoint_needs_a_login(api):
     for method, path in paths:
         if path in OPEN_PATHS:
             continue
-        url = path.replace("{campaign_id}", "1").replace("{customer_id}", "CUST1").replace("{report_id}", "churn")
+        url = path.replace("{campaign_id}", "1").replace("{customer_id}", "CUST1").replace("{report_id}", "churn").replace("{session_id}", "1")
         assert api().request(method, url).status_code == 401, f"{method} {path} works without a login"
 
 
 def test_login_and_logout(api, db):
     browser, response = sign_in(api, " Asha@ACME.example ")
     assert response.status_code == 200, response.text
-    assert response.json()["user"]["name"] == "Asha Rao" and response.json()["organization"]["name"] == "Acme"
-    assert response.json()["user"]["role"] == "admin" and response.json()["hasData"] is False
-    assert "password" not in response.text.lower() and "scrypt" not in response.text
+    account = response.json()["account"]
+    assert account["user"]["name"] == "Asha Rao" and account["organization"]["name"] == "Acme"
+    assert account["user"]["role"] == "admin" and account["hasData"] is False
+    assert PASSWORD not in response.text and "scrypt" not in response.text
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=lax" in cookie
     token = browser.cookies[SESSION_COOKIE]
@@ -168,4 +173,4 @@ def test_reset_keeps_logins(api, db):
     create_user(db, "demo@retainiq.example", PASSWORD, "Demo User", None)
     seed(db, 20, 7, date(2026, 12, 15), reset=True)
     _, response = sign_in(api, "demo@retainiq.example")
-    assert response.status_code == 200 and response.json()["hasData"] is True
+    assert response.status_code == 200 and response.json()["account"]["hasData"] is True

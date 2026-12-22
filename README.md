@@ -46,7 +46,7 @@ npm install
 npm run dev
 ```
 
-The frontend starts with sample data. To show the database instead, create `frontend/.env.local` with these two lines, then restart `npm run dev` while the API is running. You then sign in with the user you created:
+The frontend starts with sample data. To show the database instead, create `frontend/.env.local` with these two lines, then restart `npm run dev` while the API is running. You then sign in with the user you created, or create an account on the login page. Until email is set up, the codes appear in the API's window. `docs/api.md` lists the settings for email, Google, GitHub and text messages:
 
 ```
 NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1

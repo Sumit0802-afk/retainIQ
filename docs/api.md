@@ -9,8 +9,22 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 | `GET /health` | `{"status": "healthy"}`, without touching the database | Checks |
 | `GET /health/database` | `connected` or `unreachable` | Checks |
 | `GET /meta` | Snapshot date, customer counts and where scores come from | Checks |
-| `POST /auth/login` | Signs in with `{"email": "...", "password": "..."}`, and sets the login cookie | Login page |
+| `GET /auth/options` | Which login services are set up on this server | Login page |
+| `GET /auth/username?username=` | Whether a username is free | Create account |
+| `POST /auth/signup` | Creates an account with its own empty company, and sends a code | Create account |
+| `POST /auth/signup/contact` | Corrects the email before it is confirmed | Create account |
+| `POST /auth/verify-email`, `/auth/verify-email/resend` | Confirms the email with the code, or sends a new one | Create account, login page |
+| `POST /auth/login` | Signs in with `{"identifier": "...", "password": "...", "remember": false}`. `step` is `done`, `two_factor` or `verify_email` | Login page |
+| `POST /auth/login/code`, `/auth/login/code/check` | Signs in with an emailed code, without a password | Login page |
+| `POST /auth/login/two-factor` | The second step: a code from the app, or a recovery code | Login page |
+| `GET /auth/oauth/{provider}` | Starts signing in with `google` or `github` | Login page |
+| `POST /auth/password/forgot`, `/auth/password/check`, `/auth/password/reset` | Sends a code and link, checks one of them, and saves the new password | Forgot password |
 | `POST /auth/logout` | Signs out | Account menu |
+| `POST /auth/password` | Changes the password and signs out other devices | Settings, Security |
+| `GET /auth/sessions`, `DELETE /auth/sessions/{id}`, `POST /auth/sessions/end-others` | Signed-in devices, and signing them out | Settings, Security |
+| `GET /auth/activity` | The last 20 sign-ins and failed tries | Settings, Security |
+| `POST /auth/two-factor/setup`, `/enable`, `/disable` | Turns two-step login on or off | Settings, Security |
+| `POST /auth/phone/code`, `/auth/phone/verify` | Confirms the mobile number by text message | Settings, Security |
 | `GET, PATCH /auth/me` | The signed-in user and their company, or a new name and phone | Every page, Settings |
 | `PATCH /auth/organization` | Changes the company's details. Admins only | Settings |
 | `GET /customers` | One page of customers. Query: `search`, `plan`, `status`, `risk`, `segment`, `page`, `page_size` (up to 200), `sort`, `direction` | Customers, search |
@@ -30,17 +44,21 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 
 `range` is `7d`, `30d`, `90d` or `12m`. Wrong values get a 422 response, and missing items get a 404.
 
-Every endpoint needs a login, except `/health`, `/health/database`, `/auth/login` and `/auth/logout`. Without one, the reply is a 401.
+Every endpoint needs a login, except `/health`, `/health/database` and the `/auth` endpoints for signing up, signing in and forgotten passwords. Without one, the reply is a 401. Viewers can read everything but can't change campaigns, and get a 403.
 
 ## Login and companies
 
 - **One company each:** a user belongs to one organization. The API takes the organization from the signed-in user, never from the request, so nobody can ask for another company's data. Another company's customer or campaign gets a 404.
 - **Passwords** are stored as scrypt hashes with a random salt, never as text.
-- **Sessions:** the browser gets a random token in an HttpOnly cookie, which JavaScript can't read. `user_sessions` stores only the token's hash. A session lasts `SESSION_DAYS` (7 days), and signing out deletes it.
-- **Guessing:** after 5 wrong passwords for one email from one address, that pair is blocked for 15 minutes. The count is in memory, so restarting the API clears it.
+- **Sessions:** the browser gets a random token in an HttpOnly cookie, which JavaScript can't read. `user_sessions` stores only the token's hash. A session ends after `IDLE_MINUTES` (60) without use, or `SHORT_SESSION_HOURS` (12). With "Keep me signed in" it lasts `SESSION_DAYS` (7) instead. Signing out deletes it.
+- **Other websites** can't act for a signed-in user: the cookie is SameSite=Lax, and a change from an address outside `CORS_ORIGINS` is refused.
+- **Codes** have six digits, work once, last 10 minutes, and stop after 5 wrong tries. Only their hashes are stored. A person can ask for one a minute and 6 an hour.
+- **Forgotten passwords:** the reply is the same whether or not the email has an account. A recently used password is refused, and every device is signed out.
+- **Alerts:** a sign-in from a new device, or after several wrong passwords, is marked in the history and sent by email.
+- **Guessing:** after 5 wrong passwords for one login from one address, that pair is blocked for 15 minutes. The count is in memory, so restarting the API clears it.
 - **When you deploy:** set `APP_ENV=production`, so the cookie is only sent over HTTPS. Put the website and the API on the same domain, such as `app.example.com` and `api.example.com`, because browsers don't send this cookie between unrelated domains.
 
-There is no signup page. Create users in `backend`:
+People who sign up get their own company and are its admin. To add someone to an existing company, use the script in `backend`:
 
 ```bash
 python -m scripts.create_user demo@retainiq.example --name "Demo User"
@@ -48,6 +66,17 @@ python -m scripts.create_user owner@acme.example --name "Asha Rao" --company "Ac
 ```
 
 The script asks for the password. Run it again with the same email to set a new password, which also signs that user out everywhere.
+
+### Services to set up
+
+The login pages show only what is set up. Put the keys in `backend/.env`, never in the website or in git, and restart the API. `backend/.env.example` has the links.
+
+| Service | Settings | Without it |
+| --- | --- | --- |
+| Email | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Codes appear in the API's window. In production, signup and recovery are refused |
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No Google button |
+| GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | No GitHub button |
+| Text messages (Twilio) | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Mobile numbers are saved but not confirmed |
 
 ## Where the figures come from
 
@@ -73,7 +102,8 @@ Without a key, or when Gemini fails, the reply comes from keyword matching, and 
 ## What is not real yet
 
 - **A new company starts empty.** Importing its customers is not built yet, so only the demo workspace has data.
-- **No signup, Google login or "forgot password".** Use `scripts.create_user`.
+- **Passkeys** (signing in with a fingerprint or face) are not built. The way in without a password is an emailed code.
+- **Inviting people** from the website is not built. Use `scripts.create_user`.
 - **Nothing is sent to customers.** Creating a campaign saves it and fixes its audience: a random `holdoutPercent` share is held back for comparison. `POST /offers` writes an `offer.recorded` row in `audit_logs` and nothing else.
 - **Campaign results** appear only when `campaign_outcomes` has rows, and nothing writes those yet.
 

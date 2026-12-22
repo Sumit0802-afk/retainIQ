@@ -45,6 +45,17 @@ app.add_middleware(
 app.include_router(router)
 
 
+@app.middleware("http")
+async def refuse_other_websites(request: Request, call_next):
+    """A second guard against forged requests, besides the SameSite cookie: a change must come from our own website."""
+    origin = request.headers.get("origin")
+    if origin and request.method not in ("GET", "HEAD", "OPTIONS"):
+        own = f"{request.url.scheme}://{request.url.netloc}"
+        if origin not in (*settings.cors_origin_list, own):
+            return JSONResponse(status_code=403, content={"detail": "This website may not use the API."})
+    return await call_next(request)
+
+
 @app.exception_handler(OperationalError)
 async def database_unreachable(_: Request, error: OperationalError):
     """A clear message instead of a bare 500 when PostgreSQL is stopped."""

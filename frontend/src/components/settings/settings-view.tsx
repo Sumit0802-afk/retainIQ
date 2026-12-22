@@ -15,15 +15,19 @@ import { Select } from "@/components/ui/select";
 import { SliderField } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { TabList, TabPanel, Tabs } from "@/components/ui/tabs";
+import { SecurityForms } from "@/components/settings/security-forms";
 import { useStore } from "@/lib/persistent-store";
 import { useAccount } from "@/lib/session";
 import { notificationSettingsStore, themeStore, type Theme } from "@/lib/stores";
 import { cn } from "@/lib/utils";
 import { updateOrganization, updateProfile } from "@/services/account";
+import { isMock } from "@/services/client";
 import type { NotificationSettings, OrganizationSettings, ProfileSettings, UserRole } from "@/types";
 
-const TABS = [{ value: "profile", label: "Profile" }, { value: "organization", label: "Organization" }, { value: "notifications", label: "Notifications" }, { value: "appearance", label: "Appearance" }] as const;
-type Tab = (typeof TABS)[number]["value"];
+const ALL_TABS = [{ value: "profile", label: "Profile" }, { value: "security", label: "Security" }, { value: "organization", label: "Organization" }, { value: "notifications", label: "Notifications" }, { value: "appearance", label: "Appearance" }] as const;
+/** Sample mode has no accounts, so it has nothing to secure. */
+const TABS = ALL_TABS.filter((tab) => !isMock || tab.value !== "security");
+type Tab = (typeof ALL_TABS)[number]["value"];
 
 const profileSchema = z.object({
   name: z.string().trim().min(2, "Enter your name.").max(60, "Keep your name under 60 characters."),
@@ -169,7 +173,7 @@ function AppearanceForm() {
   );
 }
 
-const PANELS: Record<Tab, () => ReactNode> = { profile: ProfileForm, organization: OrganizationForm, notifications: NotificationsForm, appearance: AppearanceForm };
+const PANELS: Record<Tab, () => ReactNode> = { profile: ProfileForm, security: SecurityForms, organization: OrganizationForm, notifications: NotificationsForm, appearance: AppearanceForm };
 
 export function SettingsView() {
   const params = useSearchParams();

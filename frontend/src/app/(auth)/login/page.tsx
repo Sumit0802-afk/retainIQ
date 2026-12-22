@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { LoginView } from "@/components/auth/login-view";
 
 export const metadata: Metadata = { title: "Sign in" };
 
+/** AuthCard in the layout shows this page. */
 export default function Page() {
-  return <LoginView />;
+  return null;
 }

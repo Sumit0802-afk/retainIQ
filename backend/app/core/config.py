@@ -14,6 +14,32 @@ class Settings(BaseSettings):
     cache_seconds: int = 300
     # How long someone stays signed in.
     session_days: int = 7
+    # Without "Keep me signed in": the longest session, and how long it may sit unused.
+    short_session_hours: int = 12
+    idle_minutes: int = 60
+
+    # Where the website is, for the links in emails.
+    website_url: str = "http://localhost:3000"
+    # Where this API is, for Google and GitHub to send people back to.
+    api_url: str = "http://localhost:8000"
+
+    # Email for codes and alerts. While it is empty, codes appear in the API's window, except in production.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    mail_from: str = ""
+
+    # Text messages through Twilio. Optional.
+    twilio_account_sid: str = ""
+    twilio_auth_token: SecretStr = SecretStr("")
+    twilio_from: str = ""
+
+    # "Continue with" buttons. Each one appears once both of its values are set.
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+    github_client_id: str = ""
+    github_client_secret: SecretStr = SecretStr("")
 
     # The assistant uses Gemini when a key is set, and keyword matching otherwise.
     # Flash-Lite comes first because it answers fastest, and the tools do the hard part.

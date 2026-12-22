@@ -1,12 +1,12 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, func, text
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin, TimestampMixin, choice
-from app.models.enums import UserRole
+from app.models.enums import CodePurpose, UserRole
 
 
 class Organization(IdMixin, TimestampMixin, Base):
@@ -22,8 +22,12 @@ class Organization(IdMixin, TimestampMixin, Base):
 
 class User(IdMixin, TimestampMixin, Base):
     __tablename__ = "users"
-    # Emails are unique whatever their capitalisation.
-    __table_args__ = (Index("uq_users_email_lower", text("lower(email)"), unique=True),)
+    # Emails and usernames are unique whatever their capitalisation.
+    __table_args__ = (
+        Index("uq_users_email_lower", text("lower(email)"), unique=True),
+        Index("uq_users_username_lower", text("lower(username)"), unique=True),
+        Index("ix_users_phone", "phone"),
+    )
 
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     email: Mapped[str] = mapped_column(String(255))
@@ -33,6 +37,18 @@ class User(IdMixin, TimestampMixin, Base):
     # Holds a hash only, never a password. Without one, the user can't sign in.
     password_hash: Mapped[str | None] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(server_default=text("true"))
+    username: Mapped[str | None] = mapped_column(String(30))
+    # Nobody can sign in until their email is confirmed.
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    phone_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The authenticator app's secret. Two-step login is on once `totp_enabled_at` is set.
+    totp_secret: Mapped[str | None] = mapped_column(String(64))
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The time step of the last accepted code, so one code can't be used twice.
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
+    # Hashes of the unused recovery codes.
+    recovery_codes: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
 
 
 class UserSession(IdMixin, Base):
@@ -44,6 +60,69 @@ class UserSession(IdMixin, Base):
     # The browser has the token itself. A copy of this table can't be used to sign in.
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # "Keep me signed in". Without it, the session also ends after a while without activity.
+    remember: Mapped[bool] = mapped_column(server_default=text("true"))
+    # True between the password and the authenticator code. Such a session opens nothing else.
+    needs_two_factor: Mapped[bool] = mapped_column(server_default=text("false"))
+    device: Mapped[str] = mapped_column(String(80), server_default="Unknown device")
+    ip_address: Mapped[str | None] = mapped_column(String(45))
+
+
+class AuthCode(IdMixin, Base):
+    """A six-digit code, or a link, sent to someone to prove an email or phone is theirs."""
+
+    __tablename__ = "auth_codes"
+    __table_args__ = (Index("ix_auth_codes_user_id_purpose_created_at", "user_id", "purpose", "created_at"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    purpose: Mapped[CodePurpose] = mapped_column(choice(CodePurpose, "purpose"))
+    code_hash: Mapped[str] = mapped_column(String(255))
+    # For the link in a reset email, and for correcting an address during signup.
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PasswordHistory(IdMixin, Base):
+    """Hashes of earlier passwords, so they can't be used again."""
+
+    __tablename__ = "password_history"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LoginEvent(IdMixin, Base):
+    """Every attempt to sign in to an account that exists."""
+
+    __tablename__ = "login_events"
+    __table_args__ = (Index("ix_login_events_user_id_created_at", "user_id", "created_at"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    succeeded: Mapped[bool]
+    method: Mapped[str] = mapped_column(String(20))
+    device: Mapped[str] = mapped_column(String(80))
+    ip_address: Mapped[str | None] = mapped_column(String(45))
+    # Why the sign-in stood out: a new device, or several wrong passwords just before it.
+    warning: Mapped[str | None] = mapped_column(String(40))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class OAuthAccount(IdMixin, Base):
+    """Links a user to their Google or GitHub account."""
+
+    __tablename__ = "oauth_accounts"
+    __table_args__ = (UniqueConstraint("provider", "subject"),)
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    provider: Mapped[str] = mapped_column(String(20))
+    # The provider's own id for the person. Emails can change, this can't.
+    subject: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

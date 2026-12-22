@@ -9,6 +9,13 @@ class UserRole(str, Enum):
     VIEWER = "viewer"
 
 
+class CodePurpose(str, Enum):
+    VERIFY_EMAIL = "verify_email"
+    VERIFY_PHONE = "verify_phone"
+    LOGIN = "login"
+    RESET_PASSWORD = "reset_password"
+
+
 class CustomerStatus(str, Enum):
     ACTIVE = "active"
     PAST_DUE = "past_due"

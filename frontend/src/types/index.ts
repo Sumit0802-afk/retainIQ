@@ -345,10 +345,61 @@ export type UserRole = "admin" | "member" | "viewer";
 
 /** The signed-in user and the company they belong to. */
 export interface Account {
-  user: ProfileSettings & { id: number; email: string; role: UserRole };
+  user: ProfileSettings & { id: number; email: string; role: UserRole; username: string; phoneVerified: boolean; twoFactor: boolean; hasPassword: boolean };
   organization: OrganizationSettings & { id: number };
   /** False until the company has at least one customer. */
   hasData: boolean;
+  /** The sign-in before this one. */
+  lastLogin: { at: string; device: string } | null;
+}
+
+/** What the server has set up. The login page only offers these. */
+export interface AuthOptions {
+  google: boolean;
+  github: boolean;
+  sms: boolean;
+  /** "console" means codes appear in the API's window. */
+  email: "email" | "console" | "off";
+}
+
+export interface CodeSent {
+  email: string;
+  token: string | null;
+  expiresIn: number;
+  resendIn: number;
+}
+
+export interface LoginResult {
+  step: "done" | "two_factor" | "verify_email";
+  account: Account | null;
+  verify: CodeSent | null;
+}
+
+export interface SignupInput {
+  name: string;
+  username: string;
+  email: string;
+  phone: string;
+  password: string;
+}
+
+export interface DeviceSession {
+  id: number;
+  device: string;
+  ipAddress: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+  current: boolean;
+}
+
+export interface LoginEvent {
+  id: number;
+  succeeded: boolean;
+  method: string;
+  device: string;
+  ipAddress: string | null;
+  warning: "new_device" | "after_wrong_passwords" | null;
+  createdAt: string;
 }
 
 export interface OrganizationSettings {

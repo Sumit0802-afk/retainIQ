@@ -21,7 +21,7 @@ from app.core.security import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.db.session import engine
 from app.models import Organization, User
 from app.models.enums import UserRole
-from app.services.auth import find_user, set_password
+from app.services.auth import find_user, now, set_password
 
 
 def find_or_create_company(session: Session, name: str | None) -> tuple[Organization, bool]:
@@ -52,10 +52,11 @@ def create_user(session: Session, email: str, password: str, name: str | None, c
         if company is not None and find_or_create_company(session, company)[0].id != organization.id:
             raise SystemExit(f"{email} already belongs to {organization.name}. Use another email for {company}.")
         set_password(session, user, password)
+        user.email_verified_at = user.email_verified_at or now()
         return f"New password saved for {email} ({organization.name})."
     organization, is_new = find_or_create_company(session, company)
     first = session.scalar(select(User.id).where(User.organization_id == organization.id).limit(1)) is None
-    user = User(organization_id=organization.id, email=email, full_name=(name or email.split("@")[0]).strip(), role=UserRole.ADMIN if first else UserRole.MEMBER)
+    user = User(organization_id=organization.id, email=email, full_name=(name or email.split("@")[0]).strip(), role=UserRole.ADMIN if first else UserRole.MEMBER, email_verified_at=now())
     session.add(user)
     session.flush()
     set_password(session, user, password)

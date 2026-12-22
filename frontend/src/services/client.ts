@@ -1,21 +1,22 @@
 import { setSession } from "@/lib/session";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000/api/v1";
 
 /** Sample data is the default until the FastAPI endpoints exist. */
 export const isMock = process.env.NEXT_PUBLIC_DATA_SOURCE !== "api";
 
 export class ApiError extends Error {
-  constructor(message: string, public readonly status: number) {
+  constructor(message: string, public readonly status: number, public readonly field?: string) {
     super(message);
   }
 }
 
 /** These replies carry a sentence written for the person using the website. */
-const READABLE = [401, 403, 429];
+const READABLE = [400, 401, 403, 409, 429, 502, 503];
 
 async function toError(response: Response) {
   const detail = READABLE.includes(response.status) ? (await response.json().catch(() => null))?.detail : undefined;
+  if (typeof detail?.message === "string") return new ApiError(detail.message, response.status, detail.field);
   return new ApiError(typeof detail === "string" ? detail : `The server returned an error (${response.status}).`, response.status);
 }
 

@@ -21,6 +21,8 @@ import { useAccount } from "@/lib/session";
 import { getDashboard } from "@/services/analytics";
 import type { DashboardData, DateRange, TimelinePoint } from "@/types";
 
+const lastSignIn = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" });
+
 function GrowthCard({ growth, range }: { growth: TimelinePoint[]; range: DateRange }) {
   return (
     <ChartCard
@@ -81,12 +83,12 @@ function RevenueImpactCard({ impact }: { impact: DashboardData["revenueImpact"] 
 export function DashboardView() {
   const [range, setRange] = useState<DateRange>("30d");
   const resource = useResource(getDashboard, range);
-  const { user } = useAccount();
+  const { user, lastLogin } = useAccount();
 
   return (
     <div className="flex gap-5">
       <div className="@container min-w-0 flex-1">
-        <PageHeader title={`Welcome back, ${user.name.split(" ")[0]}`} description="Here is how your customer base is doing." actions={<RangeSelect value={range} onValueChange={setRange} />} />
+        <PageHeader title={`Welcome back, ${user.name.split(" ")[0]}`} description={lastLogin ? `Your last sign-in was ${lastSignIn.format(new Date(lastLogin.at))}.` : "Here is how your customer base is doing."} actions={<RangeSelect value={range} onValueChange={setRange} />} />
         <Async resource={resource}>
           {(data) => (
             <div className="grid gap-4">
