@@ -100,7 +100,7 @@ def test_customer_search_filters_sorts_and_pages(client):
     assert [c["id"] for c in found["rows"]] == [target["id"]]
 
     at_risk = get(client, "/customers?segment=at-risk&page_size=200")
-    assert all(c["churnProbability"] >= 0.35 and c["cancelledDate"] is None for c in at_risk["rows"])
+    assert all(c["churnProbability"] >= 0.15 and c["cancelledDate"] is None for c in at_risk["rows"])
     get(client, "/customers?page_size=500", 422)
 
 

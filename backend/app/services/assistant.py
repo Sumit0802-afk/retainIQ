@@ -81,7 +81,7 @@ def answer(question: str, metrics: Metrics, campaigns: list[dict]) -> dict:
     if has("risk", "churn", "leaving", "cancel"):
         at_risk = sorted(metrics.at_risk, key=lambda c: -c.churn_probability)
         return {
-            "text": f"{format_number(len(at_risk))} customers have a leaving risk of 35% or more. Together they pay {format_currency(sum(c.mrr for c in at_risk))} a month. These five are the most likely to leave.",
+            "text": f"{format_number(len(at_risk))} customers have a leaving risk of 15% or more. Together they pay {format_currency(sum(c.mrr for c in at_risk))} a month. These five are the most likely to leave.",
             "table": _risk_table(at_risk[:5]),
             "links": [{"label": "View at-risk customers", "href": "/customers?segment=at-risk"}],
         }

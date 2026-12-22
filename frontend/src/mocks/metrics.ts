@@ -57,7 +57,7 @@ function averageLtvAt(time: number) {
   return average(activeAt(time), (r) => (r.customer.mrr * (time - r.signup)) / DAY / 30 + r.customer.mrr * 11);
 }
 
-const atRiskCustomers = currentCustomers.filter((c) => c.churnProbability >= 0.35);
+const atRiskCustomers = currentCustomers.filter((c) => c.churnProbability >= 0.15);
 const byRisk = (a: Customer, b: Customer) => b.churnProbability - a.churnProbability;
 
 export function simulationPool(minimumBand: SimulationInputs["minimumBand"]): SimulationPool {
@@ -188,7 +188,7 @@ export const SEGMENT_RULES: { id: SegmentId; name: string; group: Segment["group
   { id: "business", name: "Business", group: "Plan", rule: "On the Business plan", test: (c) => c.plan === "Business" },
   { id: "free", name: "Free", group: "Plan", rule: "On the Free plan", test: (c) => c.plan === "Free" },
   { id: "high-value", name: "High value", group: "Value and risk", rule: "LTV of ₹1L or more", test: (c) => c.ltv >= HIGH_VALUE },
-  { id: "at-risk", name: "At risk", group: "Value and risk", rule: "Leaving risk of 35% or more", test: (c) => c.churnProbability >= 0.35 },
+  { id: "at-risk", name: "At risk", group: "Value and risk", rule: "Leaving risk of 15% or more", test: (c) => c.churnProbability >= 0.15 },
   { id: "power-users", name: "Power users", group: "Engagement", rule: "Engagement score 70 or more", test: (c) => c.engagement >= 70 },
   { id: "steady", name: "Steady", group: "Engagement", rule: "Engagement score 45 to 69", test: (c) => c.engagement >= 45 && c.engagement < 70 },
   { id: "drifting", name: "Drifting", group: "Engagement", rule: "Engagement score 25 to 44", test: (c) => c.engagement >= 25 && c.engagement < 45 },

@@ -67,7 +67,7 @@ function HighRiskList({ customers }: { customers: Customer[] }) {
     <Card>
       <CardHeader
         title="High-risk customers"
-        description="Leaving risk of 35% or more"
+        description="Leaving risk of 15% or more"
         className="pb-3"
         action={<Segmented label="Risk level" value={filter} onValueChange={(v) => { setFilter(v); setPage(1); }} options={[{ value: "all", label: "All" }, { value: "critical", label: "Critical" }, { value: "high", label: "High" }]} />}
       />

@@ -69,7 +69,7 @@ export function answer(question: string): AssistantReply {
   if (has("risk", "churn", "leaving", "cancel")) {
     const risk = churn("30d");
     return {
-      text: `${formatNumber(risk.atRiskCustomers)} customers have a leaving risk of 35% or more. Together they pay ${formatCurrency(risk.atRiskMrr)} a month. These five are the most likely to leave.`,
+      text: `${formatNumber(risk.atRiskCustomers)} customers have a leaving risk of 15% or more. Together they pay ${formatCurrency(risk.atRiskMrr)} a month. These five are the most likely to leave.`,
       table: riskTable(risk.highRisk.slice(0, 5)),
       links: [{ label: "View at-risk customers", href: "/customers?segment=at-risk" }],
     };

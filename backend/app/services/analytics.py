@@ -18,7 +18,7 @@ PLANS = ["Premium", "Business", "Free"]
 BANDS = ["low", "medium", "high", "critical"]
 RANGE_DAYS = {"7d": 7, "30d": 30, "90d": 90, "12m": 360}
 STEP_DAYS = {"7d": 1, "30d": 3, "90d": 9, "12m": 30}
-AT_RISK = 0.35
+AT_RISK = 0.15
 HIGH_VALUE = 100_000
 
 
@@ -296,7 +296,7 @@ SEGMENT_RULES = [
     {"id": "business", "name": "Business", "group": "Plan", "rule": "On the Business plan", "test": lambda c: c.plan == "Business"},
     {"id": "free", "name": "Free", "group": "Plan", "rule": "On the Free plan", "test": lambda c: c.plan == "Free"},
     {"id": "high-value", "name": "High value", "group": "Value and risk", "rule": "LTV of ₹1L or more", "test": lambda c: c.ltv >= HIGH_VALUE},
-    {"id": "at-risk", "name": "At risk", "group": "Value and risk", "rule": "Leaving risk of 35% or more", "test": lambda c: c.churn_probability >= AT_RISK},
+    {"id": "at-risk", "name": "At risk", "group": "Value and risk", "rule": "Leaving risk of 15% or more", "test": lambda c: c.churn_probability >= AT_RISK},
     {"id": "power-users", "name": "Power users", "group": "Engagement", "rule": "Engagement score 70 or more", "test": lambda c: c.engagement >= 70},
     {"id": "steady", "name": "Steady", "group": "Engagement", "rule": "Engagement score 45 to 69", "test": lambda c: 45 <= c.engagement < 70},
     {"id": "drifting", "name": "Drifting", "group": "Engagement", "rule": "Engagement score 25 to 44", "test": lambda c: 25 <= c.engagement < 45},
