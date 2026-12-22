@@ -112,6 +112,7 @@
 .login-hero[data-side="right"] { left: 50%; }
 .login-hero .login-status { position: absolute; bottom: 2.4rem; }
 .login-watermark { width: min(72%, 17rem); height: auto; margin-bottom: -0.5rem; opacity: 0.22; animation: login-float 7s ease-in-out infinite; }
+[data-theme="light"] .login-watermark { opacity: 0.7; }
 
 [data-active="false"] { pointer-events: none; }
 .login-hero[data-active="false"],

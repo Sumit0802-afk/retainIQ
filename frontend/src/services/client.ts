@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 /** These replies carry a sentence written for the person using the website. */
-const READABLE = [400, 401, 403, 409, 429, 502, 503];
+const READABLE = [400, 401, 403, 409, 429, 500, 502, 503];
 
 async function toError(response: Response) {
   const detail = READABLE.includes(response.status) ? (await response.json().catch(() => null))?.detail : undefined;
@@ -45,7 +45,7 @@ export async function request<T>({ path, method = "GET", body, mock, delay = 180
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   }).catch(() => {
-    throw new Error("The server can't be reached.");
+    throw new Error(`The server can't be reached.${process.env.NODE_ENV === "development" ? " Close the RetainIQ windows, then double-click Start RetainIQ." : ""}`);
   });
   if (response.status === 404 && nullIfMissing) return null as T;
   if (response.status === 401) setSession({ status: "signed-out" });

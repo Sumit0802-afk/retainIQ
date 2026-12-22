@@ -34,8 +34,8 @@ function Test-Port([int]$port) {
     try { $client.Connect('localhost', $port); return $true } catch { return $false } finally { $client.Close() }
 }
 
-function Test-Page([string]$url) {
-    try { return (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30).Content -match 'RetainIQ' } catch { return $false }
+function Test-Page([string]$url, [string]$text = 'RetainIQ') {
+    try { return (Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 30).Content -match $text } catch { return $false }
 }
 
 function Start-Window([string]$title, [string]$folder, [string]$command) {
@@ -57,6 +57,18 @@ if (-not (Test-Path $installed) -or (Get-Item (Join-Path $frontend 'package-lock
     if ($done) { (Get-Item -Force $installed).LastWriteTime = Get-Date }
     Pop-Location
     if (-not $done) { Stop-WithMessage 'The website packages could not be installed. Check your internet connection, then start RetainIQ again.' }
+}
+# The same for Python packages. The copy in .venv shows which list was installed last.
+$wanted = Join-Path $backend 'requirements.txt'
+$last = Join-Path $backend '.venv\installed-requirements.txt'
+if (-not (Test-Path $last) -or (Get-FileHash $wanted).Hash -ne (Get-FileHash $last).Hash) {
+    Write-Host 'Checking the Python packages. This happens only after an update.'
+    Push-Location $backend
+    & $python -m pip install --quiet --disable-pip-version-check -r requirements.txt
+    $done = $LASTEXITCODE -eq 0
+    Pop-Location
+    if (-not $done) { Stop-WithMessage 'The Python packages could not be installed. Check your internet connection, then start RetainIQ again.' }
+    Copy-Item $wanted $last
 }
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Stop-WithMessage 'Docker Desktop is not installed. The database needs it.' }
 
@@ -85,6 +97,10 @@ if (-not (Test-Port 8000)) {
 }
 if (-not (Wait-Until { Test-Page 'http://localhost:8000/api/v1/health' } 90)) {
     Stop-WithMessage 'The API did not start. Look at the window named "RetainIQ API". If there is none, another program is using port 8000.'
+}
+# An API window left open from before an update can still run the old code.
+if (-not (Test-Page 'http://localhost:8000/api/v1/auth/options' '"email"')) {
+    Stop-WithMessage 'An old API is still running. Close the window named "RetainIQ API", then start RetainIQ again.'
 }
 
 Write-Host '3 of 3  Website'

@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from psycopg.errors import UndefinedColumn, UndefinedTable
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
@@ -33,15 +34,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
-    # Lets the website send its login cookie. Only the listed websites may do so.
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "DELETE"],
-    allow_headers=["Content-Type"],
-)
-
 app.include_router(router)
 
 
@@ -54,6 +46,29 @@ async def refuse_other_websites(request: Request, call_next):
         if origin not in (*settings.cors_origin_list, own):
             return JSONResponse(status_code=403, content={"detail": "This website may not use the API."})
     return await call_next(request)
+
+
+@app.middleware("http")
+async def explain_crashes(request: Request, call_next):
+    """Without this, a crash skips the CORS headers and the browser reports that the server can't be reached."""
+    try:
+        return await call_next(request)
+    except Exception as error:
+        logging.getLogger("uvicorn.error").exception("%s %s failed", request.method, request.url.path)
+        if isinstance(getattr(error, "orig", None), (UndefinedColumn, UndefinedTable)):
+            return JSONResponse(status_code=503, content={"detail": "The database needs an update. Close the RetainIQ windows, then start RetainIQ again."})
+        return JSONResponse(status_code=500, content={"detail": "Something went wrong on the server. The RetainIQ API window shows why."})
+
+
+# Added last, so that every reply above gets its headers.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origin_list,
+    # Lets the website send its login cookie. Only the listed websites may do so.
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Content-Type"],
+)
 
 
 @app.exception_handler(OperationalError)

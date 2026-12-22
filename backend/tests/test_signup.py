@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 
 from app.api.deps import SESSION_COOKIE
 from app.core.config import settings
@@ -279,3 +279,12 @@ def test_failed_logins_are_flagged(api, db, inbox):  # noqa: F811
         sign_in(api, "asha@acme.example", "guess")
     sign_in(api, "asha@acme.example")
     assert db.scalar(select(LoginEvent.warning).where(LoginEvent.succeeded)) == "after_wrong_passwords"
+
+
+@pytest.mark.parametrize(("query", "status", "words"), [("SELECT 1 / 0", 500, "API window"), ("SELECT missing FROM users", 503, "needs an update")])
+def test_a_crash_still_reaches_the_website(api, monkeypatch, query, status, words):  # noqa: F811
+    """Without CORS headers the browser would only say that the server can't be reached."""
+    monkeypatch.setattr("app.services.auth.find_user", lambda db, _: db.execute(text(query)))
+    reply = api().post("/api/v1/auth/verify-email", json={"email": "a@shop.example", "code": "123456"}, headers={"Origin": "http://localhost:3000"})
+    assert reply.status_code == status and words in reply.json()["detail"]
+    assert reply.headers["access-control-allow-origin"] == "http://localhost:3000"
