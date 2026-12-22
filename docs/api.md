@@ -35,7 +35,7 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 
 ## The AI Assistant
 
-With `GEMINI_API_KEY` in `backend/.env`, `POST /assistant/messages` asks Gemini (`GEMINI_MODEL`, `gemini-3.8-flash` by default).
+With `GEMINI_API_KEY` in `backend/.env`, `POST /assistant/messages` asks Gemini (`GEMINI_MODEL`, `gemini-3.5-flash-lite` by default, because it answers fastest).
 
 1. Gemini gets the question, up to 10 earlier messages and the descriptions of 7 read-only tools in `app/services/assistant_tools.py`.
 2. It names the tools it needs. The API runs them on the same figures as the dashboards and sends the results back.
@@ -43,7 +43,7 @@ With `GEMINI_API_KEY` in `backend/.env`, `POST /assistant/messages` asks Gemini 
 
 Names, companies and figures from the tool results are sent to Google. Emails are not. Google may use what is sent on its free tier to improve its products, so use a paid key before loading real customer data.
 
-If the model is overloaded, the API asks it once more, then tries `GEMINI_FALLBACK_MODELS` in order (`gemini-3.6-flash`, then `gemini-3.5-flash-lite`). If a model takes over 20 seconds or its usage limit is reached, the API goes straight to the next one.
+If the model is overloaded, the API asks it once more, then tries `GEMINI_FALLBACK_MODELS` in order (`gemini-3.6-flash`, then `gemini-3.8-flash`). If a model takes over 20 seconds or its usage limit is reached, the API goes straight to the next one.
 
 Without a key, or when Gemini fails, the reply comes from keyword matching, and `note` says why. To ask from the terminal and see which tools were used, run `python -m scripts.ask "Which customers should I call this week?"` in `backend`.
 

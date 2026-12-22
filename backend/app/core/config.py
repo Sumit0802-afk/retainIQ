@@ -14,10 +14,11 @@ class Settings(BaseSettings):
     cache_seconds: int = 300
 
     # The assistant uses Gemini when a key is set, and keyword matching otherwise.
+    # Flash-Lite comes first because it answers fastest, and the tools do the hard part.
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     # Tried in this order when the first model is busy, too slow or at its usage limit. Comma-separated.
-    gemini_fallback_models: str = "gemini-3.6-flash,gemini-3.5-flash-lite"
+    gemini_fallback_models: str = "gemini-3.6-flash,gemini-3.8-flash"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
