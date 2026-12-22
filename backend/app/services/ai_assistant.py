@@ -8,6 +8,8 @@ Without a key, or when Gemini can't answer, the reply comes from the keyword mat
 import logging
 import time
 
+import httpx
+import httpx2
 from google import genai
 from google.genai import errors, types
 
@@ -19,10 +21,14 @@ from app.services.assistant_tools import DECLARATIONS, ToolBox
 logger = logging.getLogger("uvicorn.error")
 
 MAX_ROUNDS = 5
-TIMEOUT_MS = 30_000
+TIMEOUT_MS = 20_000
 RETRY_AFTER_SECONDS = 2
-OVERLOADED = (500, 503)
+OVERLOADED = (500, 502, 503)
 LIMIT_REACHED = 429
+TOO_SLOW = 504
+TOO_SLOW_MESSAGE = "Gemini took too long to answer. Try again in a few minutes."
+# google-genai uses whichever of these two libraries is installed.
+TIMEOUTS = (httpx.TimeoutException, httpx2.TimeoutException)
 
 INSTRUCTIONS = """You are the assistant inside RetainIQ, a tool that helps a business keep its customers.
 
@@ -59,7 +65,11 @@ def _explain(error: Exception) -> str:
             return f"Gemini has no model called {settings.gemini_model}. Check GEMINI_MODEL in backend/.env."
         if error.code == 503:
             return "Gemini is very busy right now. Try again in a few minutes."
+        if error.code == TOO_SLOW:
+            return TOO_SLOW_MESSAGE
         return f"Gemini had a problem (error {error.code})."
+    if isinstance(error, TIMEOUTS):
+        return TOO_SLOW_MESSAGE
     return "Gemini couldn't be reached. Check the internet connection."
 
 
@@ -87,27 +97,31 @@ def ask_gemini(question: str, history: list[dict], tools: ToolBox | None, client
 
 
 def _with_fallback(client: genai.Client, contents: list, config: types.GenerateContentConfig, tools: ToolBox | None) -> str:
-    """Tries the main model, the same one again if it was overloaded, then the fallback model."""
-    main, fallback = settings.gemini_model, settings.gemini_fallback_model
-    attempts = [main, main, fallback] if fallback and fallback != main else [main, main]
+    """Tries each model in turn until one answers. The first overloaded model gets one second chance."""
+    main = settings.gemini_model
+    spares = [name.strip() for name in settings.gemini_fallback_models.split(",") if name.strip()]
+    models = list(dict.fromkeys([main, *spares]))
+    retried = False
     while True:
-        model = attempts.pop(0)
+        model = models[0]
         try:
             # Each attempt starts from the question, because a model signs its own messages.
             if tools:
                 tools.reset()
             return _converse(client, model, list(contents), config, tools)
-        except errors.APIError as error:
-            if error.code == LIMIT_REACHED:
-                # Limits are per model, so asking the same one again can't help.
-                attempts = [other for other in attempts if other != model]
-            elif error.code not in OVERLOADED:
+        except (errors.APIError, *TIMEOUTS) as error:
+            code = error.code if isinstance(error, errors.APIError) else TOO_SLOW
+            if code not in (*OVERLOADED, LIMIT_REACHED, TOO_SLOW):
                 raise
-            if not attempts:
-                raise
-            logger.warning("%s answered with error %s. Trying %s.", model, error.code, attempts[0])
-            if error.code in OVERLOADED:
+            if code in OVERLOADED and not retried:
+                retried = True
                 time.sleep(RETRY_AFTER_SECONDS)
+            else:
+                # A model that is slow or at its limit won't recover in seconds, so move on.
+                models.pop(0)
+            if not models:
+                raise
+            logger.warning("%s answered with error %s. Trying %s.", model, code, models[0])
 
 
 def _converse(client: genai.Client, model: str, contents: list, config: types.GenerateContentConfig, tools: ToolBox | None) -> str:

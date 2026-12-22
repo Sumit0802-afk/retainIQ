@@ -2,6 +2,7 @@
 
 import json
 
+import httpx2
 import pytest
 from google.genai import errors, types
 from pydantic import SecretStr
@@ -94,6 +95,7 @@ def test_follow_up_questions_keep_the_chat(ask):
     (errors.ClientError(429, {"error": {"message": "quota"}}), "usage limit"),
     (errors.ClientError(400, {"error": {"message": "API key not valid."}}), "refused the API key"),
     (errors.ServerError(503, {"error": {"message": "busy"}}), "very busy"),
+    (errors.ServerError(504, {"error": {"message": "Deadline expired"}}), "too long"),
     (ConnectionError("offline"), "couldn't be reached"),
     (call("get_ltv"), "too many steps"),
     (types.Part(text=""), "empty answer"),
@@ -105,6 +107,7 @@ def test_basic_reply_when_gemini_fails(ask, problem, words):
 
 
 BUSY = errors.ServerError(503, {"error": {"message": "high demand"}})
+SLOW = errors.ServerError(504, {"error": {"message": "Deadline expired"}})
 LIMIT = errors.ClientError(429, {"error": {"message": "quota"}})
 
 
@@ -112,11 +115,14 @@ LIMIT = errors.ClientError(429, {"error": {"message": "quota"}})
     ([BUSY], ["main", "main"]),
     ([BUSY, BUSY], ["main", "main", "spare"]),
     ([LIMIT], ["main", "spare"]),
+    ([BUSY, SLOW], ["main", "main", "spare"]),
+    ([httpx2.ReadTimeout("slow")], ["main", "spare"]),
+    ([BUSY, BUSY, BUSY], ["main", "main", "spare", "last"]),
     ([call("find_customers"), BUSY], ["main", "main", "main"]),
 ])
 def test_busy_model_is_retried_then_replaced(ask, monkeypatch, problems, models):
     monkeypatch.setattr(settings, "gemini_model", "main")
-    monkeypatch.setattr(settings, "gemini_fallback_model", "spare")
+    monkeypatch.setattr(settings, "gemini_fallback_models", "spare, last")
     gemini = FakeGemini(*problems, types.Part(text="ok"))
     reply = ask(gemini)
     assert reply == {"text": "ok"}
