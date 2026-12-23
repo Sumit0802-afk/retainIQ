@@ -165,9 +165,9 @@ class Account(CamelModel):
 
 
 class LoginResult(CamelModel):
-    """`account` is set only when the person is signed in. The other two steps come first."""
+    """`account` is set only when the person is signed in. The other steps come first."""
 
-    step: Literal["done", "two_factor", "verify_email"]
+    step: Literal["done", "two_factor", "verify_email", "email_code"]
     account: Account | None = None
     verify: CodeSent | None = None
 

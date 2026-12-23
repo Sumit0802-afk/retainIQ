@@ -21,7 +21,7 @@ const schema = z.object({
 });
 
 type LoginValues = z.infer<typeof schema>;
-type Step = { name: "password"; notice?: string } | { name: "email" } | { name: "code"; sent: CodeSent } | { name: "verify"; sent: CodeSent } | { name: "two-factor" };
+type Step = { name: "password"; notice?: string } | { name: "email" } | { name: "code"; sent: CodeSent; afterPassword?: boolean } | { name: "verify"; sent: CodeSent } | { name: "two-factor" };
 
 const OAUTH_ERRORS: Record<string, string> = {
   cancelled: "That sign-in was cancelled or took too long. Try again.",
@@ -115,6 +115,7 @@ export function LoginForm() {
 
   function follow(result: LoginResult) {
     if (result.step === "two_factor") setStep({ name: "two-factor" });
+    if (result.step === "email_code" && result.verify) setStep({ name: "code", sent: result.verify, afterPassword: true });
     if (result.step === "verify_email" && result.verify) setStep({ name: "verify", sent: result.verify });
   }
 
@@ -131,10 +132,10 @@ export function LoginForm() {
   if (step.name === "two-factor") return <TwoFactorStep onBack={() => back()} />;
   if (step.name === "email") return <EmailStep start={getValues("identifier")} onSent={(sent) => setStep({ name: "code", sent })} onBack={() => back()} />;
   if (step.name === "code") {
-    const { email } = step.sent;
+    const { sent: { email }, afterPassword } = step;
     return (
-      <CodeStep key="code" label="NO PASSWORD NEEDED" title="Check your email" maybe sent={step.sent} button="SIGN IN" onCode={async (code) => follow(await loginWithCode(email, code, getValues("remember")))}
-        onResend={async () => { const sent = await sendLoginCode(email); setStep({ name: "code", sent }); return sent; }}><BackLink onClick={() => back()} /></CodeStep>
+      <CodeStep key="code" label={afterPassword ? "STEP 2 OF 2" : "NO PASSWORD NEEDED"} title="Check your email" maybe={!afterPassword} sent={step.sent} button="SIGN IN" onCode={async (code) => follow(await loginWithCode(email, code, getValues("remember")))}
+        onResend={async () => { const sent = await sendLoginCode(email); setStep({ name: "code", sent, afterPassword }); return sent; }}><BackLink onClick={() => back()} /></CodeStep>
     );
   }
   if (step.name === "verify") {

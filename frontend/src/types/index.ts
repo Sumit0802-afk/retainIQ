@@ -370,7 +370,7 @@ export interface CodeSent {
 }
 
 export interface LoginResult {
-  step: "done" | "two_factor" | "verify_email";
+  step: "done" | "two_factor" | "verify_email" | "email_code";
   account: Account | null;
   verify: CodeSent | null;
 }

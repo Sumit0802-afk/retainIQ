@@ -57,6 +57,8 @@ def send_now(db: Session, user: User, purpose: CodePurpose) -> CodeSent:
     try:
         mailer.send_email(user.email, *codes.message_for(purpose, user.full_name, code, token))
     except mailer.DeliveryError as error:
+        codes.withdraw(db, user, purpose)
+        db.commit()
         raise HTTPException(502, str(error)) from error
     return sent(user.email, token)
 
@@ -70,6 +72,17 @@ def send_quietly(db: Session, user: User | None, email: str, purpose: CodePurpos
     elif user is None and settings.app_env != "production":
         logger.warning("No code was sent, because no account uses the email that was entered.")
     return sent(email)
+
+
+def send_after_password(db: Session, user: User) -> CodeSent:
+    # The email login's code, so /login/code/check finishes both.
+    if codes.has_fresh_code(db, user, CodePurpose.LOGIN):
+        return sent(user.email)
+    # A code that was just used doesn't count as a pause, or signing out and in again would fail.
+    if not codes.may_send(db, user, CodePurpose.LOGIN, new_address=True, per_hour=codes.MAX_PER_HOUR_WITH_PASSWORD):
+        raise HTTPException(429, "Too many codes. Wait a while, then try again.")
+    send_now(db, user, CodePurpose.LOGIN)
+    return sent(user.email)
 
 
 def open_session(db: Session, user: User, visitor: Visitor, method: str, remember: bool, response: Response, tasks: BackgroundTasks) -> LoginResult:
@@ -174,6 +187,8 @@ def login(data: LoginInput, response: Response, tasks: BackgroundTasks, db: Sess
         if codes.may_send(db, user, CodePurpose.VERIFY_EMAIL):
             return LoginResult(step="verify_email", verify=send_now(db, user, CodePurpose.VERIFY_EMAIL))
         return LoginResult(step="verify_email", verify=sent(user.email))
+    if settings.login_email_code and user.totp_enabled_at is None and codes.can_receive(user) and mailer.email_delivery() != "off":
+        return LoginResult(step="email_code", verify=send_after_password(db, user))
     return open_session(db, user, visitor, "password", data.remember, response, tasks)
 
 

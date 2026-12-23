@@ -14,8 +14,8 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 | `POST /auth/signup` | Creates an account with its own empty company, and sends a code | Create account |
 | `POST /auth/signup/contact` | Corrects the email before it is confirmed | Create account |
 | `POST /auth/verify-email`, `/auth/verify-email/resend` | Confirms the email with the code, or sends a new one | Create account, login page |
-| `POST /auth/login` | Signs in with `{"identifier": "...", "password": "...", "remember": false}`. `step` is `done`, `two_factor` or `verify_email` | Login page |
-| `POST /auth/login/code`, `/auth/login/code/check` | Signs in with an emailed code, without a password | Login page |
+| `POST /auth/login` | Signs in with `{"identifier": "...", "password": "...", "remember": false}`. `step` is `done`, `email_code`, `two_factor` or `verify_email` | Login page |
+| `POST /auth/login/code`, `/auth/login/code/check` | Signs in with an emailed code: the second step after a password, or without one | Login page |
 | `POST /auth/login/two-factor` | The second step: a code from the app, or a recovery code | Login page |
 | `GET /auth/oauth/{provider}` | Starts signing in with `google` or `github` | Login page |
 | `POST /auth/password/forgot`, `/auth/password/check`, `/auth/password/reset` | Sends a code and link, checks one of them, and saves the new password | Forgot password |
@@ -53,6 +53,7 @@ Every endpoint needs a login, except `/health`, `/health/database` and the `/aut
 - **Sessions:** the browser gets a random token in an HttpOnly cookie, which JavaScript can't read. `user_sessions` stores only the token's hash. A session ends after `IDLE_MINUTES` (60) without use, or `SHORT_SESSION_HOURS` (12). With "Keep me signed in" it lasts `SESSION_DAYS` (7) instead. Signing out deletes it.
 - **Other websites** can't act for a signed-in user: the cookie is SameSite=Lax, and a change from an address outside `CORS_ORIGINS` is refused.
 - **Codes** have six digits, work once, last 10 minutes, and stop after 5 wrong tries. Only their hashes are stored. A person can ask for one a minute and 6 an hour.
+- **Second step:** a correct password is followed by an emailed code, or a code from the authenticator app if two-step login is on. Demo addresses such as `demo@retainiq.example` have no inbox, so they skip it. `LOGIN_EMAIL_CODE=false` in `.env` turns the emailed code off.
 - **Forgotten passwords:** the reply is the same whether or not the email has an account. A recently used password is refused, and every device is signed out.
 - **Alerts:** a sign-in from a new device, or after several wrong passwords, is marked in the history and sent by email.
 - **Guessing:** after 5 wrong passwords for one login from one address, that pair is blocked for 15 minutes. The count is in memory, so restarting the API clears it.

@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     smtp_password: SecretStr = SecretStr("")
     mail_from: str = ""
 
+    # Asks for an emailed code after a correct password. Accounts with an authenticator app use that instead.
+    login_email_code: bool = True
+
     # Text messages through Twilio. Optional.
     twilio_account_sid: str = ""
     twilio_auth_token: SecretStr = SecretStr("")

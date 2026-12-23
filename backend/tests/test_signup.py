@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.security import password_problems, totp_code
 from app.models import AuthCode, LoginEvent, OAuthAccount, Organization, User, UserSession
 from app.services import mailer, oauth
+from app.services.email_template import to_html
 from app.services.auth import device_name, normal_phone, now
 from scripts.test_email import file_problems
 from tests.test_auth import PASSWORD, api, sign_in  # noqa: F401
@@ -322,7 +323,7 @@ def test_email_uses_the_login_and_the_sender_separately(monkeypatch):
     for name, value in {"smtp_host": "smtp-relay.brevo.com", "smtp_user": "1a2b@smtp-brevo.com", "smtp_password": SecretStr("key"), "mail_from": "me@shop.example"}.items():
         monkeypatch.setattr(settings, name, value)
     mailer.send_email("neha@shop.example", "Hello", "Your code is 123456")
-    assert calls["login"] == "1a2b@smtp-brevo.com" and calls["message"]["From"] == "me@shop.example" and calls["checked"]
+    assert calls["login"] == "1a2b@smtp-brevo.com" and calls["message"]["From"] == "RetainIQ <me@shop.example>" and calls["checked"]
     assert calls["message"]["Date"] and calls["message"]["Message-ID"].endswith("@shop.example>")
 
     monkeypatch.setattr(settings, "smtp_password", SecretStr("wrong"))
@@ -353,3 +354,44 @@ def test_env_mistakes_are_named(tmp_path):
     path.write_text("\ufeffSMTP_HOST=mail.example\n#SMTP_USER=me\nSMTP_PASSWORD=x\nMAIL_FROM=a@b.c\nSMTP_HOST=\n", encoding="utf-8")
     found = " ".join(file_problems(path))
     assert "SMTP_HOST is in .env 2 times" in found and "SMTP_USER has a #" in found
+
+
+def test_password_is_followed_by_an_emailed_code(api, db, inbox, monkeypatch):  # noqa: F811
+    email = "neha@shop.co"
+    join(api(), inbox, email=email)
+    browser, count = api(), len(inbox)
+    answer = post(browser, "login", identifier="neha.v", password=STRONG)
+    assert answer["step"] == "email_code" and answer["account"] is None and answer["verify"]["email"] == email
+    assert inbox[-1][0] == email and browser.get("/api/v1/auth/me").status_code == 401
+    # Pressing the button twice keeps the first code.
+    post(browser, "login", identifier="neha.v", password=STRONG)
+    assert len(inbox) == count + 1
+    assert post(browser, "login/code/check", email=email, code=latest_code(inbox))["step"] == "done"
+    assert browser.get("/api/v1/auth/me").status_code == 200
+    # Signing in again straight away sends a new one.
+    post(api(), "login", identifier=email, password=STRONG)
+    assert len(inbox) > count + 1 and inbox[-1][1] == "Your RetainIQ sign-in code"
+
+    monkeypatch.setattr(settings, "login_email_code", False)
+    assert post(api(), "login", identifier=email, password=STRONG)["step"] == "done"
+
+
+def test_a_code_that_was_not_sent_can_be_asked_for_again(api, db, inbox, monkeypatch):  # noqa: F811
+    join(api(), inbox, email="neha@shop.co")
+    working = mailer.send_email
+
+    def fail(*_):
+        raise mailer.DeliveryError("The email couldn't be sent.")
+
+    monkeypatch.setattr(mailer, "send_email", fail)
+    post(api(), "login", 502, identifier="neha.v", password=STRONG)
+    monkeypatch.setattr(mailer, "send_email", working)
+    count = len(inbox)
+    post(api(), "login", identifier="neha.v", password=STRONG)
+    assert len(inbox) == count + 1
+
+
+def test_email_design_escapes_names_and_only_links_to_us():
+    html = to_html("Hello", f"Hi <b>x</b> https://bad.example/a\n\nYour code is 123456\n\nOpen this:\n{settings.website_url}/reset-password?token=abc")
+    assert "<b>x" not in html and 'href="https://bad' not in html
+    assert ">123456<" in html and f'href="{settings.website_url}/reset-password?token=abc"' in html

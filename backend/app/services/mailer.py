@@ -5,11 +5,12 @@ import smtplib
 import socket
 import ssl
 from email.message import EmailMessage
-from email.utils import formatdate, make_msgid, parseaddr
+from email.utils import formataddr, formatdate, make_msgid, parseaddr
 
 import httpx
 
 from app.core.config import refresh_settings, settings
+from app.services.email_template import LOGO, LOGO_ID, to_html
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -63,12 +64,15 @@ def send_email(to: str, subject: str, body: str) -> None:
         logger.warning("Email is not set up, so this message is shown here instead.\n\n    To: %s\n    %s\n\n    %s\n", to, subject, body.replace("\n", "\n    "))
         return
     try:
-        sender = settings.mail_from or settings.smtp_user
+        name, address = parseaddr(settings.mail_from or settings.smtp_user)
         message = EmailMessage()
-        message["From"], message["To"], message["Subject"] = sender, to, subject
+        message["From"], message["To"], message["Subject"] = formataddr((name or settings.app_name, address)), to, subject
         # Mail without these two is more likely to be treated as spam.
-        message["Date"], message["Message-ID"] = formatdate(localtime=True), make_msgid(domain=parseaddr(sender)[1].partition("@")[2] or None)
+        message["Date"], message["Message-ID"] = formatdate(localtime=True), make_msgid(domain=address.partition("@")[2] or None)
         message.set_content(body)
+        # Mail apps that can't show the designed version use the plain text above.
+        message.add_alternative(to_html(subject, body), subtype="html")
+        message.get_payload()[1].add_related(LOGO, "image", "png", cid=f"<{LOGO_ID}>", filename="retainiq.png", disposition="inline")
         secure = ssl.create_default_context()
         if settings.smtp_port == 465:
             server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=15, context=secure)

@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -15,6 +15,10 @@ LIFETIME = timedelta(minutes=10)
 RESEND_AFTER = timedelta(seconds=60)
 MAX_ATTEMPTS = 5
 MAX_PER_HOUR = 6
+# After a correct password. Higher, so that strangers asking for codes can't keep the owner out.
+MAX_PER_HOUR_WITH_PASSWORD = 20
+# Reserved for examples, so nothing sent there can arrive. The demo accounts use them.
+NO_INBOX = (".example", ".test", ".invalid", ".localhost", "@example.com", "@example.org", "@example.net")
 
 SUBJECTS = {
     CodePurpose.VERIFY_EMAIL: "Confirm your email for RetainIQ",
@@ -34,10 +38,26 @@ def _recent(session: Session, user: User, purpose: CodePurpose) -> tuple[int, da
     ).one()
 
 
-def may_send(session: Session, user: User, purpose: CodePurpose, new_address: bool = False) -> bool:
+def may_send(session: Session, user: User, purpose: CodePurpose, new_address: bool = False, per_hour: int = MAX_PER_HOUR) -> bool:
     """A corrected address doesn't wait out the pause, but it still counts towards the hourly limit."""
     count, latest = _recent(session, user, purpose)
-    return count < MAX_PER_HOUR and (new_address or latest is None or now() - latest >= RESEND_AFTER)
+    return count < per_hour and (new_address or latest is None or now() - latest >= RESEND_AFTER)
+
+
+def has_fresh_code(session: Session, user: User, purpose: CodePurpose) -> bool:
+    """Whether a code sent less than a minute ago can still be used."""
+    return session.scalar(
+        select(func.count()).where(AuthCode.user_id == user.id, AuthCode.purpose == purpose, AuthCode.used_at.is_(None), AuthCode.created_at > now() - RESEND_AFTER)
+    ) > 0
+
+
+def withdraw(session: Session, user: User, purpose: CodePurpose) -> None:
+    """Forgets a code that couldn't be sent, so the next try doesn't have to wait."""
+    session.execute(delete(AuthCode).where(AuthCode.user_id == user.id, AuthCode.purpose == purpose, AuthCode.used_at.is_(None)))
+
+
+def can_receive(user: User) -> bool:
+    return not user.email.lower().endswith(NO_INBOX)
 
 
 def create_code(session: Session, user: User, purpose: CodePurpose) -> tuple[str, str]:
