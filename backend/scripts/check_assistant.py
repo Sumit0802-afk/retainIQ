@@ -50,7 +50,7 @@ def questions(metrics: Metrics) -> list[tuple[str, list[dict], tuple]]:
         ("What is our monthly revenue?", [], says(format_currency(sum(c.mrr for c in metrics.current)))),
         ("How many customers are at risk?", [], says(format_number(len(metrics.at_risk)))),
         ("What is our average LTV?", [], says(format_currency(metrics.ltv()["average_ltv"]))),
-        ("Pichhle 90 din mein kitne customers chhod kar gaye?", [], says(format_number(metrics.churn("90d")["churned"]))),
+        ("How many customers left in the last 90 days?", [], says(format_number(metrics.churn("90d")["churned"]))),
         ("Which single customer has the highest leaving risk?", [], names(*riskiest)),
         ("Which plan brings in the most monthly revenue?", [], names(max(plans, key=lambda p: p["mrr"])["plan"])),
         ("Why is the first one at risk?", chat, names(first.name)),

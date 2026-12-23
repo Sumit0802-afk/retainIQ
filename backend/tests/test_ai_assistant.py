@@ -41,7 +41,7 @@ def call(name, **args):
 
 @pytest.fixture
 def ask(client, monkeypatch):  # noqa: F811
-    def run(gemini, question="Is hafte kin customers ko call karun?", history=()):
+    def run(gemini, question="Which customers should I call this week?", history=()):
         monkeypatch.setattr(settings, "gemini_api_key", SecretStr("test-key"))
         monkeypatch.setattr(ai_assistant, "RETRY_AFTER_SECONDS", 0)
         monkeypatch.setattr(ai_assistant, "make_client", lambda: gemini)
@@ -57,9 +57,9 @@ def results(gemini):
 
 
 def test_gemini_answers_from_our_data(ask, client):  # noqa: F811
-    gemini = FakeGemini(call("find_customers", segment="at-risk", sort="revenue_at_risk", limit=3), types.Part(text="Pehle inhe call karein."))
+    gemini = FakeGemini(call("find_customers", segment="at-risk", sort="revenue_at_risk", limit=3), types.Part(text="Call these customers first."))
     reply = ask(gemini)
-    assert reply["text"] == "Pehle inhe call karein." and "note" not in reply
+    assert reply["text"] == "Call these customers first." and "note" not in reply
     assert len(reply["table"]["rows"]) == 3
     assert reply["links"] == [{"label": "View customers", "href": "/customers?segment=at-risk"}]
 
@@ -91,8 +91,8 @@ def test_wrong_arguments_go_back_to_gemini(ask):
 
 def test_follow_up_questions_keep_the_chat(ask):
     gemini = FakeGemini(types.Part(text="ok"))
-    ask(gemini, "Aur doosra?", [{"role": "user", "text": "Top customers?"}, {"role": "assistant", "text": "Asha, Ravi"}])
-    assert [(c.role, c.parts[0].text) for c in gemini.sent[0]] == [("user", "Top customers?"), ("model", "Asha, Ravi"), ("user", "Aur doosra?")]
+    ask(gemini, "And the second one?", [{"role": "user", "text": "Top customers?"}, {"role": "assistant", "text": "Asha, Ravi"}])
+    assert [(c.role, c.parts[0].text) for c in gemini.sent[0]] == [("user", "Top customers?"), ("model", "Asha, Ravi"), ("user", "And the second one?")]
 
 
 @pytest.mark.parametrize("problem, words", [
@@ -150,11 +150,11 @@ NAMES = ["Dev Chatterjee", "Dev Naidu", "Pranav Kulkarni"]
 
 @pytest.mark.parametrize("text", [
     "Dev Chatterjee comes first, with a 66% risk and ₹5,229 a month. Dev Naidu is next at 28 percent.",
-    "Dev Chatterjee ko pehle call karein, unka LTV ₹1.6 lakh hai. Ye 2 customers sabse zaroori hain.",
+    "Call Dev Chatterjee first, whose LTV is ₹1.6 lakh. These 2 customers matter most.",
     "183 customers match. Revenue grew 3% and at risk means 15% or more in 30 days.",
     "Dev Naidu pays Rs. 5,727 (₹5727).",
     "Dev Chatterjee's risk is high.",
-    "Main isme madad nahi kar sakta.",
+    "I can't help with that.",
 ])
 def test_supported_answers_pass(text):
     assert find_problems(text, TWO, "Who?", [], NAMES) == []
