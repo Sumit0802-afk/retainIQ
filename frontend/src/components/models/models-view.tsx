@@ -54,7 +54,7 @@ function ModelPanel({ model }: { model: ModelInfo }) {
     { key: "date", header: "Trained", cell: (r) => formatDate(r.date), sortValue: (r) => r.date },
     { key: "algorithm", header: "Algorithm", cell: (r) => r.algorithm, sortValue: (r) => r.algorithm },
     { key: "rows", header: "Training rows", numeric: true, cell: (r) => formatNumber(r.rows), sortValue: (r) => r.rows },
-    { key: "duration", header: "Duration", numeric: true, cell: (r) => `${r.durationMinutes} min`, sortValue: (r) => r.durationMinutes },
+    { key: "duration", header: "Duration", numeric: true, cell: (r) => (r.durationMinutes < 1 ? "Under 1 min" : `${r.durationMinutes} min`), sortValue: (r) => r.durationMinutes },
     { key: "score", header: model.primaryMetric, numeric: true, cell: (r) => (r.status === "failed" ? <span className="text-subtle">None</span> : r.score.toFixed(2)), sortValue: (r) => r.score },
     { key: "status", header: "Status", cell: (r) => <Badge tone={RUN_TONES[r.status]}>{RUN_LABELS[r.status]}</Badge>, sortValue: (r) => r.status },
   ];

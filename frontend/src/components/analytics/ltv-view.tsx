@@ -63,7 +63,7 @@ function RevenueContribution({ plans }: { plans: LtvData["byPlan"] }) {
       <Legend series={SPLIT} className="mt-3" />
       <dl className="mt-4 grid grid-cols-3 gap-3 border-t pt-3">
         {plans.map((p) => (
-          <div key={p.plan}><dt className="flex items-center gap-1.5 text-sm text-muted-foreground"><span className="size-2 rounded-xs" style={{ background: PLAN_COLORS[p.plan] }} aria-hidden />{p.plan}</dt><dd className="tabular font-semibold">{formatPercent(p.mrr / total, 0)} <span className="text-sm font-normal text-subtle">of monthly</span></dd></div>
+          <div key={p.plan}><dt className="flex items-center gap-1.5 text-sm text-muted-foreground"><span className="size-2 rounded-xs" style={{ background: PLAN_COLORS[p.plan] }} aria-hidden />{p.plan}</dt><dd className="tabular font-semibold">{formatPercent(total ? p.mrr / total : 0, 0)} <span className="text-sm font-normal text-subtle">of monthly</span></dd></div>
         ))}
       </dl>
     </ChartCard>

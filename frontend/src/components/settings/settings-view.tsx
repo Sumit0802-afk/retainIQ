@@ -36,7 +36,7 @@ const profileSchema = z.object({
 
 const organizationSchema = z.object({
   name: z.string().trim().min(2, "Enter your organization's name.").max(80, "Keep the name under 80 characters."),
-  website: z.union([z.literal(""), z.url({ protocol: /^https?$/ })], { error: "Enter a full address, like https://company.com, or leave this empty." }),
+  website: z.literal("").or(z.url({ protocol: /^https?$/, error: "Enter a full address, like https://company.com, or leave this empty." })),
   industry: z.string(),
   size: z.string(),
   timezone: z.string(),

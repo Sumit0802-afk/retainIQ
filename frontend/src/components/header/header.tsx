@@ -9,6 +9,7 @@ import { Notifications } from "@/components/header/notifications";
 import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
 import { useStore } from "@/lib/persistent-store";
+import { useAccount } from "@/lib/session";
 import { themeStore } from "@/lib/stores";
 import { isMock } from "@/services/client";
 
@@ -33,6 +34,7 @@ function SampleDataNote() {
 export function Header({ onOpenNav }: { onOpenNav: () => void }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const { setOpen } = useAssistant();
+  const { hasData } = useAccount();
   const pathname = usePathname();
   const theme = useStore(themeStore);
   const light = theme === "light";
@@ -59,7 +61,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
       <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
         {isMock && <SampleDataNote />}
         {pathname !== "/assistant" && (
-          <Button variant="ghost" size="icon" aria-label="Open AI Assistant" className={pathname === "/dashboard" ? "xl:hidden" : undefined} onClick={() => setOpen(true)}><MessageCircle /></Button>
+          <Button variant="ghost" size="icon" aria-label="Open AI Assistant" className={pathname === "/dashboard" && hasData ? "xl:hidden" : undefined} onClick={() => setOpen(true)}><MessageCircle /></Button>
         )}
         <Notifications />
         <Button variant="ghost" size="icon" aria-label={light ? "Use dark theme" : "Use light theme"} className="hidden sm:inline-flex" onClick={() => themeStore.set(light ? "slate" : "light")}>

@@ -17,7 +17,7 @@ SortKey = Literal["name", "plan", "status", "mrr", "engagement", "churnProbabili
 def list_customers(
     search: str | None = Query(None, max_length=100),
     plan: Plan | Literal["all"] | None = None,
-    status: CustomerStatus | Literal["all"] | None = None,
+    status: CustomerStatus | Literal["current", "all"] | None = None,
     risk: RiskBand | Literal["all"] | None = None,
     segment: SegmentId | Literal["all"] | None = None,
     page: int = Query(1, ge=1),

@@ -54,7 +54,8 @@ export interface SortState<K extends string = string> {
 export interface CustomerQuery {
   search?: string;
   plan?: Plan | "all";
-  status?: CustomerStatus | "all";
+  /** "current" is everyone who has not cancelled. */
+  status?: CustomerStatus | "current" | "all";
   risk?: RiskBand | "all";
   segment?: SegmentId | "all";
   sort?: SortState<CustomerSortKey>;

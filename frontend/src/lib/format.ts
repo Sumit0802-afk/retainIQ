@@ -22,6 +22,13 @@ export function formatMetric(value: number, format: MetricFormat) {
   return formatNumber(value);
 }
 
+/** A calendar day in the reader's own time zone, as YYYY-MM-DD. */
+export function isoDay(daysFromNow = 0) {
+  const now = new Date();
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysFromNow);
+  return [day.getFullYear(), String(day.getMonth() + 1).padStart(2, "0"), String(day.getDate()).padStart(2, "0")].join("-");
+}
+
 /** Short axis labels. */
 export function formatAxis(value: number, format: MetricFormat) {
   if (format === "percent") return `${+(value * 100).toFixed(1)}%`;

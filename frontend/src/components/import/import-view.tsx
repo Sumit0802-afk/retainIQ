@@ -28,7 +28,7 @@ const FILES: { kind: ImportKind; title: string; noun: string; description: strin
 ];
 
 function describeResult(kind: ImportKind, { saved, skipped, created, updated }: ImportResult) {
-  const done = kind === "customers" ? `${formatNumber(created)} customers added and ${formatNumber(updated)} updated.` : `${formatNumber(saved)} rows saved.`;
+  const done = kind === "customers" ? `${formatNumber(created)} ${created === 1 ? "customer" : "customers"} added and ${formatNumber(updated)} updated.` : `${formatNumber(saved)} ${saved === 1 ? "row" : "rows"} saved.`;
   return skipped ? `${done} ${formatNumber(skipped)} left out.` : done;
 }
 
@@ -101,7 +101,7 @@ function FileCard({ file: { kind, title, noun, description, icon: Icon }, saved,
       {error && <p role="alert" className="border-t px-5 py-3 text-critical">{error}</p>}
       {chosen && (
         <>
-          <p className="border-t px-5 py-3 text-sm"><span className="font-medium">{chosen.file.name}</span> <span className="text-subtle">{formatNumber(chosen.preview.rows)} rows. Nothing is saved yet.</span></p>
+          <p className="border-t px-5 py-3 text-sm"><span className="font-medium">{chosen.file.name}</span> <span className="text-subtle">{formatNumber(chosen.preview.rows)} {chosen.preview.rows === 1 ? "row" : "rows"}. Nothing is saved yet.</span></p>
           <FileCheck
             kind={kind} file={chosen.file} first={chosen.preview} onCancel={() => setChosen(null)}
             onSaved={(result) => { setChosen(null); toast.success(describeResult(kind, result)); onSaved(); }}

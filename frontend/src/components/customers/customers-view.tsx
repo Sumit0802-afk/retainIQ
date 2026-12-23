@@ -19,7 +19,7 @@ import { getCustomers } from "@/services/customers";
 import type { Customer, CustomerQuery, CustomerSortKey, CustomerStatus, Plan, RiskBand, SegmentId } from "@/types";
 
 const PLAN_OPTIONS = [{ value: "all", label: "All plans" }, { value: "Premium", label: "Premium" }, { value: "Business", label: "Business" }, { value: "Free", label: "Free" }];
-const STATUS_OPTIONS = [{ value: "all", label: "All statuses" }, ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))];
+const STATUS_OPTIONS = [{ value: "all", label: "All statuses" }, { value: "current", label: "Not cancelled" }, ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))];
 const RISK_OPTIONS = [{ value: "all", label: "All risk levels" }, ...Object.entries(RISK_LABELS).map(([value, label]) => ({ value, label: `${label} risk` }))];
 const SEGMENT_OPTIONS = [
   { value: "all", label: "All segments" }, { value: "high-value", label: "High value" }, { value: "at-risk", label: "At risk" },
@@ -38,6 +38,13 @@ const columns: Column<Customer, CustomerSortKey | "billing">[] = [
   { key: "signupDate", header: "Customer since", numeric: true, mobile: "hidden", cell: (c) => formatDate(c.signupDate), sortValue: (c) => c.signupDate, className: "hidden @5xl:table-cell whitespace-nowrap" },
 ];
 
+const SORT_KEYS = columns.filter((c) => c.sortValue).map((c) => ({ value: c.key }));
+/** The API's limit. */
+const MAX_SEARCH = 100;
+
+/** Links can be mistyped or out of date, so an unknown value falls back to the default instead of an error. */
+const known = (value: string | null, options: { value: string }[], fallback: string) => (options.some((o) => o.value === value) ? value! : fallback);
+
 type FilterKey = "search" | "plan" | "status" | "risk" | "segment";
 const FILTERS: FilterKey[] = ["search", "plan", "status", "risk", "segment"];
 
@@ -46,21 +53,20 @@ export function CustomersView() {
   const params = useSearchParams();
   const pathname = usePathname();
   const searchInput = useRef<HTMLInputElement>(null);
-  const term = params.get("search") ?? "";
-  const plan = params.get("plan");
+  const term = (params.get("search") ?? "").slice(0, MAX_SEARCH);
 
   const query: CustomerQuery = {
     search: term,
-    plan: (plan ?? "all") as Plan | "all",
-    status: (params.get("status") ?? "all") as CustomerStatus | "all",
-    risk: (params.get("risk") ?? "all") as RiskBand | "all",
-    segment: (params.get("segment") ?? "all") as SegmentId | "all",
-    sort: { key: (params.get("sort") ?? "churnProbability") as CustomerSortKey, direction: params.get("dir") === "asc" ? "asc" : "desc" },
+    plan: known(params.get("plan"), PLAN_OPTIONS, "all") as Plan | "all",
+    status: known(params.get("status"), STATUS_OPTIONS, "all") as CustomerQuery["status"],
+    risk: known(params.get("risk"), RISK_OPTIONS, "all") as RiskBand | "all",
+    segment: known(params.get("segment"), SEGMENT_OPTIONS, "all") as SegmentId | "all",
+    sort: { key: known(params.get("sort"), SORT_KEYS, "churnProbability") as CustomerSortKey, direction: params.get("dir") === "asc" ? "asc" : "desc" },
     page: Math.max(1, Number(params.get("page")) || 1),
     pageSize: [25, 50].includes(Number(params.get("size"))) ? Number(params.get("size")) : 10,
   };
   const resource = useResource(getCustomers, query);
-  const filtered = FILTERS.some((key) => params.has(key));
+  const filtered = FILTERS.some((key) => query[key] && query[key] !== "all");
 
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(window.location.search);
@@ -90,10 +96,10 @@ export function CustomersView() {
         <div className="flex flex-wrap items-center gap-2 border-b p-4">
           <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-subtle" aria-hidden />
-            <Input ref={searchInput} type="search" aria-label="Search customers" defaultValue={term} onChange={(event) => update({ search: event.target.value })} placeholder="Name, company, email or ID" className="pl-9" />
+            <Input ref={searchInput} type="search" maxLength={MAX_SEARCH} aria-label="Search customers" defaultValue={term} onChange={(event) => update({ search: event.target.value })} placeholder="Name, company, email or ID" className="pl-9" />
           </div>
           <Select aria-label="Plan" value={query.plan ?? "all"} onValueChange={(v) => update({ plan: v })} options={PLAN_OPTIONS as { value: Plan | "all"; label: string }[]} />
-          <Select aria-label="Status" value={query.status ?? "all"} onValueChange={(v) => update({ status: v })} options={STATUS_OPTIONS as { value: CustomerStatus | "all"; label: string }[]} />
+          <Select aria-label="Status" value={query.status ?? "all"} onValueChange={(v) => update({ status: v })} options={STATUS_OPTIONS as { value: CustomerStatus | "current" | "all"; label: string }[]} />
           <Select aria-label="Risk level" value={query.risk ?? "all"} onValueChange={(v) => update({ risk: v })} options={RISK_OPTIONS as { value: RiskBand | "all"; label: string }[]} />
           <Select aria-label="Segment" value={query.segment ?? "all"} onValueChange={(v) => update({ segment: v })} options={SEGMENT_OPTIONS as { value: SegmentId | "all"; label: string }[]} />
           {filtered && <Button variant="ghost" size="sm" onClick={clear}><X />Clear filters</Button>}

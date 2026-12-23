@@ -34,7 +34,7 @@ function RiskLevels({ bands }: { bands: ChurnData["bands"] }) {
       <CardHeader title="Risk levels" description="Current customers by leaving risk" />
       <div className="p-5 pt-4">
         <div className="flex h-3 gap-0.5 overflow-hidden rounded-md" aria-hidden>
-          {bands.map((b) => <div key={b.band} style={{ width: `${(b.customers / total) * 100}%`, background: RISK_COLORS[b.band] }} />)}
+          {bands.map((b) => <div key={b.band} style={{ width: `${(total ? b.customers / total : 0) * 100}%`, background: RISK_COLORS[b.band] }} />)}
         </div>
         <dl className="mt-3 divide-y">
           {[...bands].reverse().map((b) => (

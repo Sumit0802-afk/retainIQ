@@ -30,7 +30,7 @@ function SearchResults({ onClose }: { onClose: () => void }) {
     <Command shouldFilter={false} label="Search customers and pages">
       <div className="flex items-center gap-3 border-b px-4">
         <Search className="size-4 text-subtle" aria-hidden />
-        <Command.Input autoFocus value={term} onValueChange={setTerm} placeholder="Type a name, company, customer ID or page" className="h-13 w-full bg-transparent text-base outline-none placeholder:text-subtle" />
+        <Command.Input autoFocus maxLength={100} value={term} onValueChange={setTerm} placeholder="Type a name, company, customer ID or page" className="h-13 w-full bg-transparent text-base outline-none placeholder:text-subtle" />
       </div>
       <Command.List className="scroll-slim max-h-[min(24rem,60dvh)] overflow-y-auto p-2">
         {!customers.refreshing && !customers.loading && people.length === 0 && pages.length === 0 && (

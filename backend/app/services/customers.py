@@ -24,11 +24,13 @@ def search_customers(
         c for c in source
         if (not term or term in f"{c.name} {c.company} {c.email} {c.id}".lower())
         and (not plan or plan == "all" or c.plan == plan)
-        and (not status or status == "all" or c.status == status)
+        and (not status or status == "all" or (not c.cancelled_date if status == "current" else c.status == status))
         and (not risk or risk == "all" or (not c.cancelled_date and c.risk_band == risk))
     ]
     # Sort by id first, so equal values keep a stable order in both directions.
     rows.sort(key=lambda c: c.id)
     rows.sort(key=lambda c: _sort_value(c, sort), reverse=direction == "desc")
+    # A page past the end shows the last page.
+    page = min(page, max(1, -(-len(rows) // page_size)))
     start = (page - 1) * page_size
     return {"rows": rows[start:start + page_size], "total": len(rows), "page": page, "page_size": page_size}

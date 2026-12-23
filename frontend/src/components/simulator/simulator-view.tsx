@@ -60,10 +60,11 @@ function Outcome({ inputs, result }: { inputs: SimulationInputs; result: Simulat
       <div className="grid gap-x-8 gap-y-5 p-5 md:grid-cols-2">
         <div aria-live="polite">
           <h2 className="text-muted-foreground">Estimated revenue saved, after costs</h2>
-          <p className={cn("mt-1 text-[3rem] font-semibold leading-none tracking-[-0.02em]", positive ? "text-good" : "text-critical")}>{positive ? "+" : ""}{formatCurrency(result.netSaved)}</p>
+          <p className={cn("mt-1 text-[3rem] font-semibold leading-none tracking-[-0.02em]", positive ? "text-good" : result.netSaved < 0 && "text-critical")}>{positive ? "+" : ""}{formatCurrency(result.netSaved)}</p>
           <p className="mt-3 max-w-[46ch] text-muted-foreground">
             {positive && result.breakEvenMonth
               ? `Over ${inputs.horizonMonths} months. The campaign pays for itself from month ${result.breakEvenMonth} and returns ₹${(result.returnOnSpend ?? 0).toFixed(1)} after costs for every ₹1 spent.`
+              : result.netSaved === 0 ? `Over ${inputs.horizonMonths} months. At these settings the campaign changes nothing. Raise the save rate or contact more customers.`
               : `Over ${inputs.horizonMonths} months. At these settings the campaign costs more than it saves. Try a smaller discount or a higher-risk group.`}
           </p>
         </div>

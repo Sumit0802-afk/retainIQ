@@ -99,7 +99,7 @@ function CustomerDetail({ customer }: { customer: Customer }) {
         <Avatar name={customer.name} large />
         <div className="min-w-0 flex-1 basis-60">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-[1.75rem] font-semibold leading-tight">{customer.name}</h1>
+            <h1 className="min-w-0 text-[1.75rem] [overflow-wrap:anywhere] font-semibold leading-tight">{customer.name}</h1>
             <span className="flex gap-1.5"><PlanBadge plan={customer.plan} /><StatusBadge status={customer.status} /></span>
           </div>
           <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">

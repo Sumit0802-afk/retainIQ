@@ -17,9 +17,9 @@ import { cn } from "@/lib/utils";
 import { logout } from "@/services/account";
 import { isMock } from "@/services/client";
 
-function Brand({ collapsed }: { collapsed?: boolean }) {
+function Brand({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   return (
-    <Link href="/dashboard" aria-label="RetainIQ dashboard" className="flex min-w-0 items-center gap-2.5 rounded-md">
+    <Link href="/dashboard" onClick={onNavigate} aria-label="RetainIQ dashboard" className="flex min-w-0 items-center gap-2.5 rounded-md">
       <LogoMark className="size-8 shrink-0" />
       {!collapsed && <span className="text-[1.3rem] font-bold tracking-[-0.01em]">RetainIQ</span>}
     </Link>
@@ -60,7 +60,7 @@ function NavLinks({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?:
   );
 }
 
-function ProfileMenu({ collapsed }: { collapsed?: boolean }) {
+function ProfileMenu({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { user, organization } = useAccount();
   const signOut = () => void logout().catch(() => toast.error("You are still signed in. Check that the API is running, then try again."));
   return (
@@ -83,9 +83,9 @@ function ProfileMenu({ collapsed }: { collapsed?: boolean }) {
           </button>
         }
       >
-        <MenuItem asChild><Link href="/settings?tab=profile"><UserRound />Profile</Link></MenuItem>
-        <MenuItem asChild><Link href="/settings?tab=organization"><Building2 />Organization</Link></MenuItem>
-        <MenuItem asChild><Link href="/settings?tab=appearance"><Palette />Appearance</Link></MenuItem>
+        <MenuItem asChild><Link href="/settings?tab=profile" onClick={onNavigate}><UserRound />Profile</Link></MenuItem>
+        <MenuItem asChild><Link href="/settings?tab=organization" onClick={onNavigate}><Building2 />Organization</Link></MenuItem>
+        <MenuItem asChild><Link href="/settings?tab=appearance" onClick={onNavigate}><Palette />Appearance</Link></MenuItem>
         {!isMock && (
           <>
             <MenuSeparator />
@@ -115,11 +115,12 @@ export function Sidebar() {
 }
 
 export function MobileNav({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const close = () => onOpenChange(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Navigation" kind="sheet-left" hideHeader className="bg-sidebar lg:hidden">
-      <div className="flex h-16 items-center px-5"><Brand /></div>
-      <NavLinks onNavigate={() => onOpenChange(false)} />
-      <ProfileMenu />
+      <div className="flex h-16 items-center px-5"><Brand onNavigate={close} /></div>
+      <NavLinks onNavigate={close} />
+      <ProfileMenu onNavigate={close} />
     </Dialog>
   );
 }

@@ -11,7 +11,7 @@ import { Field, Input, Textarea } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
 import { SliderField } from "@/components/ui/slider";
 import { useResource } from "@/hooks/use-resource";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, isoDay } from "@/lib/format";
 import { useAccount } from "@/lib/session";
 import { getSegments } from "@/services/analytics";
 import { createCampaign } from "@/services/campaigns";
@@ -28,7 +28,7 @@ const schema = z
     segment: z.enum(SEGMENT_IDS),
     channel: z.enum(CHANNELS),
     offer: z.enum(OFFERS),
-    discountPercent: z.number({ error: "Enter a number from 5 to 50." }),
+    discountPercent: z.number({ error: "Enter a number from 5 to 50." }).int("Enter a whole number, without a decimal point."),
     holdoutPercent: z.number().min(0).max(30),
     startDate: isoDate,
     endDate: isoDate,
@@ -39,7 +39,6 @@ const schema = z
 
 type CampaignValues = z.infer<typeof schema>;
 
-const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 const toOptions = <T extends string>(values: readonly T[]) => values.map((value) => ({ value, label: value }));
 
 interface CampaignFormProps {
@@ -51,10 +50,10 @@ interface CampaignFormProps {
 function CampaignForm({ segment, onClose, onCreated }: CampaignFormProps) {
   const { user } = useAccount();
   const segments = useResource(getSegments, undefined);
-  const { control, register, handleSubmit, formState } = useForm<CampaignValues>({
+  const { control, register, handleSubmit, setError, setValue, formState } = useForm<CampaignValues>({
     resolver: zodResolver(schema),
     defaultValues: {
-      name: "", segment, channel: "Email", offer: "Discount", discountPercent: 15, holdoutPercent: 10, startDate: inDays(3), endDate: inDays(33),
+      name: "", segment, channel: "Email", offer: "Discount", discountPercent: 15, holdoutPercent: 10, startDate: isoDay(3), endDate: isoDay(33),
       message: "Hi {first_name}, we would like to help {company} get more from your plan.",
     },
   });
@@ -64,12 +63,14 @@ function CampaignForm({ segment, onClose, onCreated }: CampaignFormProps) {
   const heldOut = Math.round(((audience ?? 0) * (values.holdoutPercent ?? 0)) / 100);
 
   async function save(input: CampaignValues, status: "draft" | "scheduled") {
+    // A draft can wait for new dates. A scheduled campaign can't start in the past.
+    if (status === "scheduled" && input.startDate < isoDay()) return setError("startDate", { message: "Choose today or a later date." }, { shouldFocus: true });
     try {
       const campaign = await createCampaign({ ...input, discountPercent: input.offer === "Discount" ? input.discountPercent : 0, status }, user.name);
       toast.success(status === "draft" ? "Draft saved." : "Campaign scheduled.");
       onCreated(campaign);
-    } catch {
-      toast.error("The campaign wasn't saved. Try again.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The campaign wasn't saved. Try again.");
     }
   }
 
@@ -87,7 +88,8 @@ function CampaignForm({ segment, onClose, onCreated }: CampaignFormProps) {
             <Field label="Channel"><Select value={field.value} onValueChange={field.onChange} options={toOptions(CHANNELS)} className="w-full" /></Field>
           )} />
           <Controller control={control} name="offer" render={({ field }) => (
-            <Field label="Offer"><Select value={field.value} onValueChange={field.onChange} options={toOptions(OFFERS)} className="w-full" /></Field>
+            // The discount box goes away with other offers, so a mistake left in it must not block saving.
+            <Field label="Offer"><Select value={field.value} onValueChange={(offer) => { field.onChange(offer); if (offer !== "Discount") setValue("discountPercent", 15, { shouldValidate: true }); }} options={toOptions(OFFERS)} className="w-full" /></Field>
           )} />
           {values.offer === "Discount" && (
             <Field label="Discount (%)" error={errors.discountPercent?.message}><Input type="number" min={5} max={50} {...register("discountPercent", { valueAsNumber: true })} /></Field>

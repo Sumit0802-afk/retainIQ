@@ -110,7 +110,8 @@ def list_campaigns(session: Session, organization_id: int) -> list[dict]:
 
 
 def find_campaign(session: Session, organization_id: int, campaign_id: str) -> Campaign | None:
-    if not campaign_id.isdigit():
+    # 18 digits always fit the database's number type.
+    if not (campaign_id.isascii() and campaign_id.isdigit() and len(campaign_id) <= 18):
         return None
     return session.scalar(select(Campaign).where(Campaign.id == int(campaign_id), Campaign.organization_id == organization_id))
 

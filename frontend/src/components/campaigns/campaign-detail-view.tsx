@@ -71,7 +71,7 @@ function CampaignDetail({ campaign, refresh }: { campaign: Campaign; refresh: ()
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><h1 className="text-[1.75rem] font-semibold leading-tight">{campaign.name}</h1><CampaignStatusBadge status={campaign.status} /></div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><h1 className="min-w-0 text-[1.75rem] [overflow-wrap:anywhere] font-semibold leading-tight">{campaign.name}</h1><CampaignStatusBadge status={campaign.status} /></div>
         <div className="flex gap-2">
           <Button variant="danger" size="icon" aria-label="Delete campaign" onClick={() => requestDelete(campaign)}><Trash2 /></Button>
           {step && <Button variant={campaign.status === "draft" || campaign.status === "paused" ? "primary" : "outline"} onClick={() => advance(campaign)}>{step.label}</Button>}

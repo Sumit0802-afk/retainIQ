@@ -103,6 +103,12 @@ def test_customer_search_filters_sorts_and_pages(client):
     at_risk = get(client, "/customers?segment=at-risk&page_size=200")
     assert all(c["churnProbability"] >= 0.15 and c["cancelledDate"] is None for c in at_risk["rows"])
     get(client, "/customers?page_size=500", 422)
+    # "current" is active and past due, like the counts on the Segmentation page.
+    segments = {s["id"]: s for s in get(client, "/segments")}
+    assert get(client, "/customers?plan=Premium&status=current")["total"] == segments["premium"]["customers"]
+    # A page past the end shows the last page, not an empty list.
+    last = get(client, "/customers?page=9999&page_size=10")
+    assert last["rows"] and last["page"] == -(-last["total"] // 10)
 
 
 def test_campaign_lifecycle(client, db):
@@ -121,6 +127,7 @@ def test_campaign_lifecycle(client, db):
     assert client.delete(f"/api/v1/campaigns/{campaign['id']}").status_code == 204
     get(client, f"/campaigns/{campaign['id']}", 404)
     get(client, "/campaigns/not-a-number", 404)
+    get(client, f"/campaigns/{'9' * 30}", 404)
     actions = db.scalars(select(AuditLog.action).order_by(AuditLog.id)).all()
     assert actions == ["campaign.created", "campaign.status_changed", "campaign.deleted"]
 

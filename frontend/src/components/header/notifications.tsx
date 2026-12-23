@@ -33,7 +33,8 @@ export function Notifications() {
         <p className="font-semibold">Notifications</p>
         {unread.length > 0 && <Button variant="link" size="sm" onClick={() => markRead(unread.map((n) => n.id))}>Mark all read</Button>}
       </div>
-      <ul className="p-1.5">
+      {data.length === 0 && <p className="px-4 py-6 text-center text-muted-foreground">Nothing needs your attention right now.</p>}
+      <ul className={cn("p-1.5", data.length === 0 && "hidden")}>
         {data.map((n) => {
           const isRead = read.includes(n.id);
           return (

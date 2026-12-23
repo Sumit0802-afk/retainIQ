@@ -6,6 +6,8 @@ from app.services.scoring import BASELINE_NAME
 
 
 def notifications(metrics: Metrics, campaigns: list[dict]) -> list[dict]:
+    if not metrics.all:
+        return []
     items = []
     critical = sorted((c for c in metrics.current if c.risk_band == "critical"), key=lambda c: -c.churn_probability)
     if critical:

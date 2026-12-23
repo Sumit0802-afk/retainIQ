@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter } from "@/components/ui/dialog";
+import { isoDay } from "@/lib/format";
 import { deleteCampaign, setCampaignStatus } from "@/services/campaigns";
 import type { Campaign, CampaignStatus } from "@/types";
 
@@ -22,12 +23,16 @@ export function useCampaignActions({ onChanged, onDeleted }: { onChanged: () => 
   async function advance(campaign: Campaign) {
     const step = NEXT_STEP[campaign.status];
     if (!step) return;
+    if (step.status === "scheduled" && campaign.startDate < isoDay()) {
+      toast.error("The start date has passed, so this can't be scheduled. Create a new campaign with later dates.");
+      return;
+    }
     try {
       await setCampaignStatus(campaign.id, step.status);
       toast.success(step.done);
       onChanged();
-    } catch {
-      toast.error("The campaign wasn't updated. Try again.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The campaign wasn't updated. Try again.");
     }
   }
 
@@ -38,8 +43,8 @@ export function useCampaignActions({ onChanged, onDeleted }: { onChanged: () => 
       toast.success("Campaign deleted.");
       setDeleting(null);
       onDeleted();
-    } catch {
-      toast.error("The campaign wasn't deleted. Try again.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The campaign wasn't deleted. Try again.");
     }
   }
 

@@ -26,7 +26,7 @@ const columns: Column<Customer>[] = [
 ];
 
 function customersLink(segment: Segment) {
-  return segment.group === "Plan" ? `/customers?plan=${segment.name}&status=active` : `/customers?segment=${segment.id}`;
+  return segment.group === "Plan" ? `/customers?plan=${segment.name}&status=current` : `/customers?segment=${segment.id}`;
 }
 
 function SegmentDetail({ segment }: { segment: Segment }) {
