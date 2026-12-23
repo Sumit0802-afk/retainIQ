@@ -8,12 +8,14 @@ import { Toaster } from "sonner";
 import { AssistantProvider } from "@/components/assistant/assistant-provider";
 import { Header } from "@/components/header/header";
 import { MobileNav, Sidebar } from "@/components/sidebar/sidebar";
+import { Welcome } from "@/components/welcome/welcome";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/states";
 import { useStore } from "@/lib/persistent-store";
 import { AUTH_PATHS, safeNextPath, useSession } from "@/lib/session";
 import { themeStore } from "@/lib/stores";
+import { useIsWelcoming } from "@/lib/welcome";
 import { loadSession } from "@/services/account";
 import type { Account } from "@/types";
 
@@ -65,6 +67,7 @@ function Waiting() {
 export function AppShell({ children }: { children: ReactNode }) {
   const theme = useStore(themeStore);
   const session = useSession();
+  const isWelcoming = useIsWelcoming();
   const pathname = usePathname();
   const router = useRouter();
   const onLogin = AUTH_PATHS.includes(pathname);
@@ -107,6 +110,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       {content}
+      {isWelcoming && session.status === "signed-in" && <Welcome account={session.account} />}
       <Toaster position="top-center" offset={76} mobileOffset={76} theme={theme === "light" ? "light" : "dark"} toastOptions={{ style: { background: "var(--card)", borderColor: "var(--border-strong)", color: "var(--foreground)", fontFamily: "var(--font-sans)", fontSize: "0.9375rem" } }} />
     </>
   );

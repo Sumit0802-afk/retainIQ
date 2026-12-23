@@ -1,0 +1,72 @@
+/* The greeting after signing in. The colours are the logo's own, deeper on light pages. */
+@property --hole {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+.welcome {
+  --ink-one: #7e5fed;
+  --ink-two: #869ff4;
+  --ink-three: #88e2f6;
+  --glow: #7269e32e;
+  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, var(--glow), transparent min(34rem, 80vw)), var(--background);
+  color: var(--foreground);
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+}
+
+[data-theme="light"] .welcome {
+  --ink-one: #5b3fd0;
+  --ink-two: #4a6fe0;
+  --ink-three: #1f9fc0;
+  --glow: #5f55d61f;
+}
+
+.welcome-mark { width: clamp(10.5rem, 46vw, 15rem); height: auto; margin-bottom: 1.75rem; overflow: visible; }
+.welcome-title { max-width: 100%; overflow-wrap: anywhere; font-size: clamp(1.75rem, 7vw, 2.75rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+.welcome-text { max-width: 100%; margin-top: 0.6rem; overflow-wrap: anywhere; font-size: 1.0625rem; color: var(--muted-foreground); animation: welcome-up 0.5s var(--settle) 1.05s both; }
+.welcome-word { display: inline-block; animation: welcome-up 0.55s var(--settle) calc(0.7s + var(--i) * 0.07s) both; }
+
+/* Bars grow like a chart, the letter forms around them, then the orbit sweeps past and throws the dot. */
+.welcome-bar { transform-box: fill-box; transform-origin: bottom; animation: welcome-grow 0.5s var(--settle) calc(var(--i) * 0.09s) both; }
+.welcome-letter { animation: welcome-letter 0.6s var(--settle) 0.2s both; }
+.welcome-leg { animation: welcome-leg 0.5s var(--settle) 0.4s both; }
+.welcome-draw { stroke-dasharray: 1; animation: welcome-draw 0.65s cubic-bezier(0.5, 0, 0.2, 1) 0.35s both; }
+.welcome-dot { fill: var(--ink-three); transform-box: fill-box; transform-origin: center; animation: welcome-dot 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 0.88s both; }
+.welcome-ring { fill: none; stroke: var(--ink-three); stroke-width: 5; transform-box: fill-box; transform-origin: center; animation: welcome-ring 0.8s ease-out 0.95s both; }
+
+/* A hole grows from the dot until the page behind is all there is. */
+.welcome[data-opening="true"] {
+  pointer-events: none;
+  mask-image: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent var(--hole), #000 calc(var(--hole) + 1px));
+  animation: welcome-open 0.65s cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+
+@keyframes welcome-up { from { opacity: 0; transform: translateY(0.9rem); } }
+@keyframes welcome-grow { from { transform: scaleY(0); } }
+@keyframes welcome-letter { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes welcome-leg { from { opacity: 0; transform: translate(-28px, -28px); } }
+@keyframes welcome-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes welcome-dot { from { transform: scale(0); } }
+@keyframes welcome-ring { from { opacity: 0; } 1% { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
+@keyframes welcome-open { from { --hole: 0px; } to { --hole: 100vmax; } }
+
+/* Nothing moves for people who asked for that. The greeting fades away instead. */
+@media (prefers-reduced-motion: reduce) {
+  .welcome * { animation: none !important; }
+  .welcome-ring { display: none; }
+  .welcome[data-opening="true"] { mask-image: none; animation: none !important; opacity: 0; transition: opacity 0.3s !important; }
+}
