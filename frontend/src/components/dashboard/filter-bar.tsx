@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, ChartNoAxesColumn, X } from "lucide-react";
+import { CalendarDays, ChartNoAxesColumn, ListFilter, X } from "lucide-react";
 import { hasCustomerFilters, INTERVAL_OPTIONS, PLAN_OPTIONS, RANGE_OPTIONS, RISK_OPTIONS, SEGMENT_OPTIONS, type useDashboardFilters } from "@/components/dashboard/filters";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -9,6 +9,7 @@ import { Dialog, DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
 import { formatDate, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { REVENUE_RANGES } from "@/services/dashboard";
 import type { DashboardFilters, DashboardOverview } from "@/types/dashboard";
 
@@ -39,12 +40,14 @@ function describe(filters: DashboardFilters, meta: DashboardOverview["meta"]) {
   return `${formatDate(meta.start)} to ${formatDate(meta.end)}. ${customers}.`;
 }
 
-/** One row of filters that every widget follows. */
+/** One row of filters that every widget follows. Phones show the dates, and the rest behind a button. */
 export function FilterBar({ filters, update, clear, meta }: FilterBarProps) {
   const [choosing, setChoosing] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const industries = meta?.industries ?? [];
   const industryOptions = [{ value: "all", label: "All industries" }, ...[...new Set([...industries, ...(filters.industry ? [filters.industry] : [])])].map((name) => ({ value: name, label: name }))];
   const changed = hasCustomerFilters(filters) || filters.range !== "90d" || Boolean(filters.interval);
+  const inUse = [filters.interval, filters.segment, filters.plan, filters.risk, filters.industry, filters.revenue].filter(Boolean).length;
   const notes = [
     meta && describe(filters, meta),
     (filters.risk || filters.segment) && "Risk and segment go by each customer's latest score, so they also change the figures for earlier dates.",
@@ -55,16 +58,21 @@ export function FilterBar({ filters, update, clear, meta }: FilterBarProps) {
   return (
     <Card aria-label="Filters" className="p-3 sm:p-4" data-print="hide">
       <div className="grid grid-cols-2 gap-2 @2xl:flex @2xl:flex-wrap @2xl:items-center">
-        <Select aria-label="Date range" icon={CalendarDays} value={filters.range} onValueChange={(range) => (range === "custom" ? setChoosing(true) : update({ range }))} options={RANGE_OPTIONS} />
+        <div className="col-span-2 flex gap-2 @2xl:contents">
+          <Select aria-label="Date range" className="flex-1 @2xl:flex-none" icon={CalendarDays} value={filters.range} onValueChange={(range) => (range === "custom" ? setChoosing(true) : update({ range }))} options={RANGE_OPTIONS} />
+          <Button variant="outline" aria-expanded={expanded} className="@2xl:hidden" onClick={() => setExpanded((v) => !v)}><ListFilter />{expanded ? "Hide filters" : inUse ? `Filters (${inUse})` : "Filters"}</Button>
+        </div>
         {filters.range === "custom" && <Button variant="outline" onClick={() => setChoosing(true)}>Change dates</Button>}
-        <Select aria-label="Show charts by" icon={ChartNoAxesColumn} value={filters.interval ?? "auto"} onValueChange={(interval) => update({ interval })} options={INTERVAL_OPTIONS} />
-        <Select aria-label="Segment" value={filters.segment ?? "all"} onValueChange={(segment) => update({ segment })} options={SEGMENT_OPTIONS} />
-        <Select aria-label="Plan" value={filters.plan ?? "all"} onValueChange={(plan) => update({ plan })} options={PLAN_OPTIONS} />
-        <Select aria-label="Risk level" value={filters.risk ?? "all"} onValueChange={(risk) => update({ risk })} options={RISK_OPTIONS} />
-        {industryOptions.length > 1
-          ? <Select aria-label="Industry" value={filters.industry ?? "all"} onValueChange={(industry) => update({ industry })} options={industryOptions} />
-          : <Button variant="outline" disabled className="justify-start text-subtle" title="Your customers have no industry. Add an Industry column to your customers file.">No industries</Button>}
-        <Select aria-label="Revenue range" value={filters.revenue ?? "all"} onValueChange={(revenue) => update({ revenue })} options={REVENUE_OPTIONS} />
+        <div className={cn("contents", !expanded && "@max-2xl:hidden")}>
+          <Select aria-label="Show charts by" icon={ChartNoAxesColumn} value={filters.interval ?? "auto"} onValueChange={(interval) => update({ interval })} options={INTERVAL_OPTIONS} />
+          <Select aria-label="Segment" value={filters.segment ?? "all"} onValueChange={(segment) => update({ segment })} options={SEGMENT_OPTIONS} />
+          <Select aria-label="Plan" value={filters.plan ?? "all"} onValueChange={(plan) => update({ plan })} options={PLAN_OPTIONS} />
+          <Select aria-label="Risk level" value={filters.risk ?? "all"} onValueChange={(risk) => update({ risk })} options={RISK_OPTIONS} />
+          {industryOptions.length > 1
+            ? <Select aria-label="Industry" value={filters.industry ?? "all"} onValueChange={(industry) => update({ industry })} options={industryOptions} />
+            : <Button variant="outline" disabled className="justify-start text-subtle" title="Your customers have no industry. Add an Industry column to your customers file.">No industries</Button>}
+          <Select aria-label="Revenue range" value={filters.revenue ?? "all"} onValueChange={(revenue) => update({ revenue })} options={REVENUE_OPTIONS} />
+        </div>
         {changed && <Button variant="ghost" onClick={clear}><X />Clear filters</Button>}
       </div>
       <p className="mt-2.5 min-h-5 text-sm text-subtle" aria-live="polite">{notes}</p>

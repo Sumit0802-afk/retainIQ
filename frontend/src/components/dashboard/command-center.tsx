@@ -33,6 +33,8 @@ import type { DashboardViewName, InsightReport, SavedLayouts } from "@/types/das
 
 const SPANS: Record<number, string> = { 2: "@3xl:col-span-2", 3: "@3xl:col-span-3", 4: "@3xl:col-span-4", 5: "@3xl:col-span-5", 6: "@3xl:col-span-6" };
 const VIEW_OPTIONS = (Object.keys(VIEW_LABELS) as DashboardViewName[]).map((value) => ({ value, label: VIEW_LABELS[value] }));
+/** A phone shows this many widgets until someone asks for the rest. One column of all 16 is over 20 screens long. */
+const PHONE_WIDGETS = 8;
 /** The API's name for scores that don't come from a trained model. */
 const FORMULA = "Rule-based baseline";
 
@@ -142,6 +144,7 @@ export function CommandCenter() {
   const history = useResource(getHistory, scope);
   const insights = useInsights(scope, ready && placed.some(({ id }) => id === "insights" || id === "actions"));
   const [customizing, setCustomizing] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [list, setList] = useState<OpenList | null>(null);
   const assistantOpen = useStore(dashboardAssistantStore).open;
   const canEdit = user.role !== "viewer";
@@ -175,10 +178,11 @@ export function CommandCenter() {
                 {placed.length ? (
                   <div className="grid gap-4 @3xl:grid-cols-6">
                     {placed.map(({ id, span }, index) => (
-                      <div key={id} data-widget={id} className={cn("min-w-0", SPANS[span])}>
+                      <div key={id} data-widget={id} className={cn("min-w-0", SPANS[span], !showAll && index >= PHONE_WIDGETS && "@max-3xl:hidden")}>
                         {index < 2 ? widget(id) : <WhenNear height={span === 6 ? "h-96" : "h-80"}>{widget(id)}</WhenNear>}
                       </div>
                     ))}
+                    {placed.length > PHONE_WIDGETS && !showAll && <Button variant="outline" className="@3xl:hidden" data-print="hide" onClick={() => setShowAll(true)}>Show {placed.length - PHONE_WIDGETS} more</Button>}
                   </div>
                 ) : <Card><EmptyState icon={LayoutDashboard} title="Every widget is hidden" description="Choose which ones to show." action={<Button onClick={() => setCustomizing(true)}>Customize</Button>} /></Card>}
               </DashboardProvider>

@@ -23,7 +23,7 @@ export function Select<T extends string>({ value, onValueChange, options, icon: 
       <Primitive.Trigger
         {...aria}
         className={cn(
-          "inline-flex h-9 min-w-0 items-center gap-2 rounded-lg border border-border-strong bg-transparent px-3 transition-colors hover:bg-raised aria-invalid:border-critical",
+          "inline-flex h-9 min-w-0 pointer-coarse:h-10 items-center gap-2 rounded-lg border border-border-strong bg-transparent px-3 transition-colors hover:bg-raised aria-invalid:border-critical",
           className,
         )}
       >
@@ -35,7 +35,7 @@ export function Select<T extends string>({ value, onValueChange, options, icon: 
         <Primitive.Content position="popper" sideOffset={6} className="z-60 max-h-72 min-w-(--radix-select-trigger-width) overflow-hidden rounded-lg border border-border-strong bg-card shadow-float data-[state=open]:animate-in data-[state=open]:fade-in-0">
           <Primitive.Viewport className="p-1">
             {options.map((option) => (
-              <Primitive.Item key={option.value} value={option.value} className="flex cursor-pointer items-center gap-2 rounded-md py-1.5 pl-2.5 pr-8 outline-none data-highlighted:bg-raised relative">
+              <Primitive.Item key={option.value} value={option.value} className="flex cursor-pointer items-center gap-2 rounded-md py-1.5 pl-2.5 pointer-coarse:py-2.5 pr-8 outline-none data-highlighted:bg-raised relative">
                 <Primitive.ItemText>{option.label}</Primitive.ItemText>
                 <Primitive.ItemIndicator className="absolute right-2.5"><Check className="size-4 text-primary-text" /></Primitive.ItemIndicator>
               </Primitive.Item>

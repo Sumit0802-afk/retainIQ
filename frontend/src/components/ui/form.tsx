@@ -3,10 +3,10 @@ import { cloneElement, useId } from "react";
 import { cn } from "@/lib/utils";
 
 const control =
-  "w-full rounded-lg border border-border-strong bg-background/60 px-3 text-foreground placeholder:text-subtle transition-colors hover:border-subtle focus-visible:border-primary-text aria-invalid:border-critical";
+  "w-full rounded-lg border border-border-strong bg-background/60 px-3 text-foreground pointer-coarse:text-base placeholder:text-subtle transition-colors hover:border-subtle focus-visible:border-primary-text aria-invalid:border-critical";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cn(control, "h-9", className)} {...props} />;
+  return <input className={cn(control, "h-9 pointer-coarse:h-10", className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {

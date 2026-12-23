@@ -57,5 +57,5 @@ export function DialogBody({ className, children }: { className?: string; childr
 }
 
 export function DialogFooter({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3", className)}>{children}</div>;
+  return <div className={cn("flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3 max-sm:*:flex-1", className)}>{children}</div>;
 }

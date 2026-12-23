@@ -29,7 +29,7 @@ export function MenuItem({ onSelect, danger, asChild, children }: { onSelect?: (
     <Primitive.Item
       asChild={asChild}
       onSelect={onSelect}
-      className={cn("flex items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none data-highlighted:bg-raised [&_svg]:size-4 [&_svg]:text-subtle", danger && "text-critical [&_svg]:text-critical")}
+      className={cn("flex items-center gap-2.5 rounded-md px-2.5 py-1.5 outline-none pointer-coarse:py-2.5 data-highlighted:bg-raised [&_svg]:size-4 [&_svg]:text-subtle", danger && "text-critical [&_svg]:text-critical")}
     >
       {children}
     </Primitive.Item>

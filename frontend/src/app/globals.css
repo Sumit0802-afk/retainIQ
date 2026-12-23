@@ -150,6 +150,19 @@
   scrollbar-color: var(--border-strong) transparent;
 }
 
+/* Fades the right edge while there is more to scroll to. Browsers without scroll timelines show no fade. */
+@utility scroll-more {
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-more linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
+@keyframes scroll-more {
+  from, 90% { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+  to { mask-image: linear-gradient(to right, #000 100%, transparent); }
+}
+
 /* Recharts focuses its wrapper on click. Keyboard focus keeps its outline. */
 .recharts-wrapper :focus:not(:focus-visible) {
   outline: none;

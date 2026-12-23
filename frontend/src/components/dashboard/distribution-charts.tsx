@@ -124,14 +124,14 @@ export function CohortRetention() {
     >
       {!months ? <p className="py-10 text-center text-muted-foreground">Nobody who joined in the last 12 months has been with you for a whole month yet.</p> : (
         <>
-          <div className="scroll-slim relative overflow-x-auto">
+          <div className="scroll-slim scroll-more relative overflow-x-auto">
             <table className="tabular w-full min-w-[46rem] border-separate border-spacing-0.5 text-sm">
               <caption className="sr-only">Share of customers still there, by month joined</caption>
-              <thead className="text-subtle"><tr><th scope="col" className="py-1.5 text-left font-medium">Joined</th><th scope="col" className="pr-3 text-right font-medium">Customers</th>{heads.map((h, i) => <th key={h} scope="col" className="text-center font-medium"><span className="sr-only">Month </span>{i + 1}</th>)}</tr></thead>
+              <thead className="text-subtle"><tr><th scope="col" className="sticky left-0 bg-card py-1.5 text-left font-medium">Joined</th><th scope="col" className="pr-3 text-right font-medium">Customers</th>{heads.map((h, i) => <th key={h} scope="col" className="text-center font-medium"><span className="sr-only">Month </span>{i + 1}</th>)}</tr></thead>
               <tbody>
                 {cohorts.map((c, index) => (
                   <tr key={c.label}>
-                    <th scope="row" className="whitespace-nowrap pr-3 text-left font-normal"><button type="button" onClick={() => open(index)} className="rounded-sm text-primary-text underline-offset-4 hover:underline">{c.label}</button></th>
+                    <th scope="row" className="sticky left-0 whitespace-nowrap bg-card pr-3 text-left font-normal"><button type="button" onClick={() => open(index)} className="rounded-sm text-primary-text underline-offset-4 hover:underline">{c.label}</button></th>
                     <td className="pr-3 text-right text-muted-foreground">{formatNumber(c.customers)}</td>
                     {heads.map((h, i) => i < c.rates.length
                       ? <td key={h} title={`${c.label}, month ${i + 1}: ${formatPercent(c.rates[i])} of ${formatNumber(c.customers)} still there`} className="h-8 rounded-sm text-center" style={{ background: shade(c.rates[i]) }}>{formatPercent(c.rates[i], 0)}</td>

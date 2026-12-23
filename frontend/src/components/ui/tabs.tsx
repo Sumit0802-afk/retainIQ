@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Tabs as Primitive } from "radix-ui";
 import { cn } from "@/lib/utils";
 
@@ -13,8 +14,18 @@ export const Tabs = Primitive.Root;
 export const TabPanel = Primitive.Content;
 
 export function TabList<T extends string>({ items, label, className }: TabListProps<T>) {
+  const list = useRef<HTMLDivElement>(null);
+  const shown = useRef<string>(undefined);
+  // On a phone the chosen tab can be past the edge. It moves into view once, and then the person can scroll freely.
+  useEffect(() => {
+    const box = list.current;
+    const active = box?.querySelector<HTMLElement>("[data-state=active]");
+    if (!box || !active || shown.current === active.id) return;
+    shown.current = active.id;
+    box.scrollLeft += active.getBoundingClientRect().left - box.getBoundingClientRect().left - (box.clientWidth - active.offsetWidth) / 2;
+  });
   return (
-    <Primitive.List aria-label={label} className={cn("scroll-slim flex gap-6 overflow-x-auto overflow-y-hidden border-b", className)}>
+    <Primitive.List ref={list} aria-label={label} className={cn("scroll-slim scroll-more flex gap-6 overflow-x-auto overflow-y-hidden border-b", className)}>
       {items.map((item) => (
         <Primitive.Trigger
           key={item.value}
@@ -45,7 +56,7 @@ export function Segmented<T extends string>({ value, onValueChange, options, lab
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onValueChange(option.value)}
-          className="h-7 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-foreground"
+          className="h-7 rounded-md px-2.5 text-sm pointer-coarse:h-9 text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-foreground"
         >
           {option.label}
         </button>

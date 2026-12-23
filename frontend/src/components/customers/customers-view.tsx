@@ -95,7 +95,7 @@ export function CustomersView() {
       <Card>
         <div className="flex flex-wrap items-center gap-2 border-b p-4">
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-subtle" aria-hidden />
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
             <Input ref={searchInput} type="search" maxLength={MAX_SEARCH} aria-label="Search customers" defaultValue={term} onChange={(event) => update({ search: event.target.value })} placeholder="Name, company, email or ID" className="pl-9" />
           </div>
           <Select aria-label="Plan" value={query.plan ?? "all"} onValueChange={(v) => update({ plan: v })} options={PLAN_OPTIONS as { value: Plan | "all"; label: string }[]} />

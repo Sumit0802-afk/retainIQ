@@ -84,9 +84,9 @@ export function CustomerTable({ filters, list, name, controls, canEdit, pageSize
     { key: "ltv", header: "LTV", numeric: true, cell: (c) => formatCurrency(c.ltv), sortValue: (c) => c.ltv },
     { key: "revenueAtRisk", header: "Revenue at risk", numeric: true, cell: (c) => (c.cancelledDate ? "None" : <>{formatCurrency(c.revenueAtRisk)}<span className="block text-sm text-subtle">of {formatCurrency(c.mrr)}</span></>), sortValue: (c) => c.revenueAtRisk },
     { key: "reason", header: "Main reason", cell: (c) => (c.cancelledDate ? "None" : <span title={c.mainReasonDetail || undefined}>{c.mainReason ?? "No single factor"}{c.mainReasonDetail && <span className="hidden max-w-56 truncate text-sm text-subtle @6xl:block">{c.mainReasonDetail}</span>}<span className="hidden max-w-44 text-sm text-subtle @4xl:block @5xl:hidden">{c.nextStep}</span></span>) },
-    { key: "health", header: "Health", cell: (c) => (c.health === null || !c.healthBand ? <span className="text-subtle">None</span> : <Badge tone={HEALTH[c.healthBand].tone} className="tabular">{c.health}<span className="sr-only"> {HEALTH[c.healthBand].label}</span></Badge>), sortValue: (c) => c.health ?? -1, className: "hidden @6xl:table-cell" },
-    { key: "lastActiveDays", header: "Last active", cell: (c) => <span className="whitespace-nowrap">{c.cancelledDate ? `Left ${formatDate(c.cancelledDate)}` : c.lastActiveDate ? formatDate(c.lastActiveDate) : "No activity yet"}</span>, sortValue: (c) => c.lastActiveDays, className: "hidden @3xl:table-cell" },
-    { key: "next", header: "Recommended action", cell: (c) => <span className="block min-w-32 max-w-52">{c.nextStep}</span>, className: "hidden @5xl:table-cell" },
+    { key: "health", header: "Health", cell: (c) => (c.health === null || !c.healthBand ? <span className="text-subtle">None</span> : <Badge tone={HEALTH[c.healthBand].tone} className="tabular">{c.health}<span className="sr-only"> {HEALTH[c.healthBand].label}</span></Badge>), sortValue: (c) => c.health ?? -1, className: "hidden @6xl:table-cell", mobile: "hidden" },
+    { key: "lastActiveDays", header: "Last active", cell: (c) => <span className="whitespace-nowrap">{c.cancelledDate ? `Left ${formatDate(c.cancelledDate)}` : c.lastActiveDate ? formatDate(c.lastActiveDate) : "No activity yet"}</span>, sortValue: (c) => c.lastActiveDays, className: "hidden @3xl:table-cell", mobile: "hidden" },
+    { key: "next", header: "Recommended action", cell: (c) => <span className="block min-w-32 @5xl:max-w-52">{c.nextStep}</span>, className: "hidden @5xl:table-cell" },
     { key: "action", header: "Actions", mobile: "action", cell: (c) => (
       <span className="inline-flex gap-1.5">
         {canEdit && !c.cancelledDate && <Button variant="outline" size="sm" aria-label={`Prepare an offer for ${c.name}`} onClick={() => setOffering(c)}>Offer</Button>}
@@ -105,7 +105,7 @@ export function CustomerTable({ filters, list, name, controls, canEdit, pageSize
     <div className="@container">
       <div className="flex flex-wrap items-center gap-2 px-5 pb-3">
         <div className="relative w-full @lg:w-64">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-subtle" aria-hidden />
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" aria-hidden />
           <Input type="search" maxLength={100} aria-label="Search these customers" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Name, company, email or ID" className="pl-9" />
         </div>
         {controls}

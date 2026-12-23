@@ -178,7 +178,7 @@
 .login-check:checked { background: #665bdc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E") center / 80% no-repeat; box-shadow: none; }
 .login-check-missing { outline: 2px solid var(--critical); outline-offset: 1px; }
 .login-meter { height: 0.4rem; flex: 1; border-radius: 9px; background: var(--shade); transition: background 0.3s; }
-.login-country { height: 100%; margin-left: -0.4rem; border-right: 1px solid var(--shade); background: transparent; padding-right: 0.3rem; font-weight: 600; color: var(--ink); outline: none; }
+.login-country { height: 100%; margin-left: -0.4rem; border-right: 1px solid var(--shade); background: transparent; padding-right: 0.3rem; font-size: 1rem; font-weight: 600; color: var(--ink); outline: none; }
 .login-country option { background: var(--surface); color: var(--ink); }
 
 .login-code { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; }
@@ -197,16 +197,27 @@
   .login-submit { inset: 0 auto auto 0; width: 12rem; }
 }
 
-/* Phones show one form at a time, with the way to the other one below it. */
+/* Phones show one form at a time in a card that fills the screen, with the way to the other form at the bottom. */
 @media (max-width: 43.99rem) {
-  .login { padding: 1rem; }
-  .login-card { min-height: 0; border-radius: 2rem; }
+  .login { padding: 0.75rem; }
+  .login-card { min-height: calc(100dvh - 1.5rem); grid-template-rows: 1fr auto; border-radius: 1.75rem; }
   .login-slider { display: none; }
+  .login-panel { justify-content: flex-start; padding: 1.5rem 1.25rem 1.25rem; }
   .login-panel[data-active="false"], .login-hero[data-active="false"] { display: none; }
   .login-panel[data-active="true"], .login-hero[data-active="true"] { animation: login-rise 0.5s ease-out both; }
-  .login-hero { position: relative; left: 0 !important; width: auto; margin: 0 0.75rem 0.75rem; overflow: hidden; border-radius: 1.4rem; padding: 1.5rem; background: radial-gradient(circle at 80% 90%, var(--light-two), transparent 60%), var(--scene); }
-  .login-hero .login-status { position: static; }
-  .login-watermark { display: none; }
+  /* In line with the logo. The card always starts at the top, so this doesn't drift. */
+  .login-theme { top: 1.85rem; right: 2rem; }
+  .login-hero { position: relative; left: 0 !important; width: auto; gap: 0.35rem; margin: 0 0.75rem 0.75rem; overflow: hidden; border-radius: 1.2rem; padding: 1rem; background: radial-gradient(circle at 80% 90%, var(--light-two), transparent 60%), var(--scene); }
+  .login-hero h2 { font-size: 1.25rem; }
+  .login-hero p { max-width: none; font-size: 0.875rem; }
+  .login-hero .login-status, .login-watermark { display: none; }
+}
+
+/* Small text links get a taller area to tap, without moving anything. */
+@media (pointer: coarse) {
+  .login-link { position: relative; }
+  .login-link::after { content: ""; position: absolute; inset: -0.7rem -0.4rem; }
+  label .login-link::after { inset-block: -0.25rem; }
 }
 
 @media (min-width: 44rem) {

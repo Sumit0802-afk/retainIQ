@@ -37,7 +37,7 @@ export function ChatInput({ wide }: { wide?: boolean }) {
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Ask a question"
-            className="field-sizing-content max-h-32 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 leading-5 outline-none placeholder:text-subtle"
+            className="field-sizing-content max-h-32 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 leading-5 outline-none pointer-coarse:text-base placeholder:text-subtle"
           />
           <Button type="submit" size="icon" aria-label="Send message" disabled={!ready}><SendHorizontal /></Button>
         </div>

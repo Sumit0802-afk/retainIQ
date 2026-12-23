@@ -12,9 +12,10 @@ const buttonVariants = cva(
         outline: "border border-border-strong bg-transparent text-foreground hover:bg-raised",
         ghost: "text-muted-foreground hover:bg-raised hover:text-foreground",
         danger: "border border-critical/50 text-critical hover:bg-critical/10",
-        link: "h-auto! rounded-sm px-0! text-primary-text hover:underline underline-offset-4",
+        link: "h-auto! rounded-sm px-0! pointer-coarse:min-h-9 text-primary-text hover:underline underline-offset-4",
       },
-      size: { md: "h-9 px-3.5 text-[0.9375rem]", sm: "h-8 px-3 text-sm", icon: "size-9", "icon-sm": "size-8" },
+      // Fingers need more room than a mouse.
+      size: { md: "h-9 px-3.5 text-[0.9375rem] pointer-coarse:h-10", sm: "h-8 px-3 text-sm pointer-coarse:h-9", icon: "size-9 pointer-coarse:size-10", "icon-sm": "size-8 pointer-coarse:size-9" },
     },
     defaultVariants: { variant: "primary", size: "md" },
   },

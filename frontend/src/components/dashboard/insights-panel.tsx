@@ -50,7 +50,7 @@ function InsightCard({ item, className }: { item: Insight; className?: string })
   );
 }
 
-/** The most pressing ones first. Two rows, until someone asks for the rest. */
+/** The most pressing ones first. Two rows, or two cards on a phone, until someone asks for the rest. */
 function InsightCards({ insights }: { insights: Insight[] }) {
   const [all, setAll] = useState(false);
   const sorted = [...insights].sort((a, b) => ORDER.indexOf(a.priority) - ORDER.indexOf(b.priority));
@@ -58,11 +58,11 @@ function InsightCards({ insights }: { insights: Insight[] }) {
   // The last card grows, so that a row is never left half empty.
   const lastSpan = cn(shown.length % 2 === 1 && "@3xl:col-span-2", { 0: "@6xl:col-span-1", 1: "@6xl:col-span-3", 2: "@6xl:col-span-2" }[shown.length % 3]);
   return (
-    <div className="p-5">
+    <div className="p-3 @md:p-5">
       <ul className="grid gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
-        {shown.map((item, index) => <InsightCard key={item.topic} item={item} className={index < shown.length - 1 ? undefined : !all && insights.length > 4 ? "@6xl:hidden" : lastSpan} />)}
+        {shown.map((item, index) => <InsightCard key={item.topic} item={item} className={cn(!all && index >= 2 && "@max-3xl:hidden", index === shown.length - 1 && (!all && insights.length > 4 ? "@6xl:hidden" : lastSpan))} />)}
       </ul>
-      {insights.length > 4 && <Button variant="ghost" size="sm" className="mt-3" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? "Show fewer insights" : `Show all ${insights.length} insights`}</Button>}
+      {insights.length > 2 && <Button variant="ghost" size="sm" className={cn("mt-3", insights.length <= 4 && "@3xl:hidden")} aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? "Show fewer insights" : `Show all ${insights.length} insights`}</Button>}
     </div>
   );
 }
@@ -99,7 +99,7 @@ export function InsightsPanel({ resource, generating, onGenerate }: { resource: 
   );
 }
 
-function ActionRow({ item }: { item: RecommendedAction }) {
+function ActionRow({ item, className }: { item: RecommendedAction; className?: string }) {
   const { openList, scope, canEdit } = useDashboard();
   const [exporting, setExporting] = useState(false);
   const priority = PRIORITY[item.priority];
@@ -112,7 +112,7 @@ function ActionRow({ item }: { item: RecommendedAction }) {
   }
 
   return (
-    <li className="grid gap-x-6 gap-y-3 px-5 py-4 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center" style={{ boxShadow: `inset 3px 0 0 ${priority.color}` }}>
+    <li className={cn("grid gap-x-6 gap-y-3 px-5 py-4 @3xl:grid-cols-[minmax(0,1fr)_auto] @3xl:items-center", className)} style={{ boxShadow: `inset 3px 0 0 ${priority.color}` }}>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1"><h3 className="font-semibold leading-snug">{item.title}</h3><Badge tone={priority.tone}>{priority.label}</Badge></div>
         <p className="mt-1 text-muted-foreground"><span className="font-medium text-foreground">Why: </span>{item.reason}</p>
@@ -133,13 +133,24 @@ function ActionRow({ item }: { item: RecommendedAction }) {
   );
 }
 
+/** All of them on a wide screen. A phone starts with three. */
+function ActionList({ actions }: { actions: RecommendedAction[] }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      <ul className="divide-y">{actions.map((item, index) => <ActionRow key={item.id} item={item} className={!all && index >= 3 ? "@max-3xl:hidden" : undefined} />)}</ul>
+      {actions.length > 3 && <div className="border-t px-3 py-2 @3xl:hidden"><Button variant="ghost" size="sm" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? "Show fewer actions" : `Show all ${actions.length} actions`}</Button></div>}
+    </>
+  );
+}
+
 export function ActionsPanel({ resource, generating }: { resource: Resource<InsightReport>; generating: boolean }) {
   return (
     <Card className="@container overflow-hidden">
       <CardHeader title="Recommended actions" description="Suggestions only. Nothing has been done, and RetainIQ doesn't contact customers by itself." className="pb-3" />
       <div className={cn("border-t transition-opacity", generating && "opacity-60")}>
         <Async resource={resource} skeleton={<div className="grid gap-3 p-5">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 bg-raised" />)}</div>}>
-          {(data) => data.actions.length ? <ul className="divide-y">{data.actions.map((item) => <ActionRow key={item.id} item={item} />)}</ul>
+          {(data) => data.actions.length ? <ActionList actions={data.actions} />
             : <EmptyState icon={Lightbulb} title="No action needed" description="No customers with these filters need help right now." />}
         </Async>
       </div>

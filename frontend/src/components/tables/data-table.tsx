@@ -103,7 +103,7 @@ export function DataTable<T, K extends string = string>({ caption, columns, rows
             </div>
             <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2">
               {details.map((column) => (
-                <div key={column.key} className="min-w-0">
+                <div key={column.key} className="min-w-0 last:odd:col-span-2">
                   <dt className="text-sm text-subtle">{column.header}</dt>
                   <dd className="tabular min-w-0 break-words">{column.cell(row)}</dd>
                 </div>

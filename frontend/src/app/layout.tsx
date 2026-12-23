@@ -8,7 +8,11 @@ export const metadata: Metadata = {
   description: "Customer intelligence and retention for SaaS businesses.",
 };
 
-export const viewport: Viewport = { themeColor: "#1c202a" };
+export const viewport: Viewport = {
+  themeColor: "#1c202a",
+  // The page shrinks when a phone's keyboard opens, so the keyboard doesn't cover the chat box or a dialog's buttons.
+  interactiveWidget: "resizes-content",
+};
 
 // Runs before first paint so a saved theme never flashes.
 const applyTheme = `try{var t=JSON.parse(localStorage.getItem("retainiq:theme"));if(t==="midnight"||t==="light")document.documentElement.dataset.theme=t}catch(e){}`;
