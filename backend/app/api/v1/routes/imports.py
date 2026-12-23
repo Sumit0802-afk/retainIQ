@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_admin, get_db, get_editor, get_organization
+from app.core.code_version import RESTART_MESSAGE, restart_needed
 from app.models import Organization, User
 from app.schemas.imports import ImportKind, ImportOverview, ImportPreview, ImportResult, TrainingState
 from app.services import imports as service
@@ -100,6 +101,8 @@ def delete_data(db: Session = Depends(get_db), organization: Organization = Depe
 @router.post("/models/train", response_model=TrainingState, status_code=202)
 def train_models(organization: Organization = Depends(get_organization), _: User = Depends(get_editor)):
     """Starts training in the background. `GET /imports` says when it is done."""
+    if restart_needed():
+        raise HTTPException(409, RESTART_MESSAGE)
     if not training.start(organization.id):
         raise HTTPException(409, "The model is already being trained.")
     return training.state(organization.id)

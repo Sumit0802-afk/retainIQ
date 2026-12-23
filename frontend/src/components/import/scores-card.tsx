@@ -56,7 +56,7 @@ export function ScoresCard({ overview, canEdit, onChange }: { overview: ImportOv
       </dl>
       <div aria-live="polite">
         {running && <p className="border-t px-5 py-3 text-muted-foreground">Training on your data. This usually takes under a minute, and you can leave this page.</p>}
-        {training.status === "failed" && <p className="border-t px-5 py-3 text-critical">Training stopped because of an error, and your scores stay as they were. The RetainIQ API window shows why.</p>}
+        {training.status === "failed" && <p className="border-t px-5 py-3 text-critical">Training stopped because of an error, and your scores stay as they were.{training.error && <span className="mt-1 block break-words text-sm text-muted-foreground">Reason: {training.error}</span>}</p>}
         {training.status === "done" && (
           <ul className="grid gap-2.5 border-t px-5 py-3.5">
             {training.results.map((r) => (

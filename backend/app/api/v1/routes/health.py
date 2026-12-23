@@ -4,6 +4,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, get_metrics
+from app.core.code_version import restart_needed
 from app.models import Customer
 from app.services.analytics import Metrics
 
@@ -12,7 +13,8 @@ router = APIRouter(tags=["health"])
 
 @router.get("/health")
 def health_check():
-    return {"status": "healthy", "application": "RetainIQ"}
+    # Start RetainIQ reads restartNeeded, to notice an API that was left open during an update.
+    return {"status": "healthy", "application": "RetainIQ", "restartNeeded": restart_needed()}
 
 
 @router.get("/health/database")

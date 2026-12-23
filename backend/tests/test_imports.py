@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from app.api.deps import SESSION_COOKIE, get_db
+from app.core import code_version
 from app.main import app
 from app.models import AuditLog, Customer, Invoice, ModelRun, Organization, Payment, Subscription, UsageEvent, User
 from app.services import training
@@ -274,3 +275,23 @@ def test_sample_files_import_and_train(company, db):
         send(client, "customers", "id,name,amount,joined\nNEW-1,New Person,500,2026-12-01\n")
         db.expire_all()
         assert db.get_one(ModelRun, live[0].id).status == "archived"
+
+
+def test_training_says_why_it_failed(company, monkeypatch):
+    client = company("acme")
+
+    def broken(*_):
+        raise ValueError("the reason\nsecond line")
+
+    monkeypatch.setattr(training, "train", broken)
+    monkeypatch.setitem(training._trainings, client.org, training.Training("running"))
+    training._run(client.org)
+    assert get(client, "/imports")["training"] == {"status": "failed", "results": [], "error": "ValueError: the reason"}
+
+
+def test_training_waits_for_a_restart_after_an_update(company, monkeypatch):
+    client = company("acme")
+    monkeypatch.setattr(code_version, "_started", 0)
+    reply = client.post("/api/v1/models/train")
+    assert reply.status_code == 409 and "Start RetainIQ" in reply.json()["detail"]
+    assert training.state(client.org).status == "idle"

@@ -86,6 +86,8 @@ class TrainingResult(CamelModel):
 class TrainingState(CamelModel):
     status: Literal["idle", "running", "done", "failed"]
     results: list[TrainingResult]
+    # What went wrong, when status is failed.
+    error: str | None
 
 
 class ImportOverview(CamelModel):

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models import Organization
 from app.services.snapshot import forget_snapshot
 
@@ -17,6 +18,8 @@ class Training:
     status: str = "idle"
     # One entry per model, once done.
     results: list[dict] = field(default_factory=list)
+    # What went wrong, once failed. Left out online, where the reader can't do anything with it.
+    error: str | None = None
 
 
 _trainings: dict[int, Training] = {}
@@ -57,6 +60,11 @@ def train(session: Session, organization_id: int) -> list[dict]:
     return [_explain(model_type, outcome) for model_type, outcome in train_all(session, organization_id).items()]
 
 
+def _reason(error: Exception) -> str:
+    first_line = next(iter(str(error).strip().splitlines()), "")
+    return f"{type(error).__name__}: {first_line}"[:300]
+
+
 def _run(organization_id: int) -> None:
     from app.db.session import SessionLocal
 
@@ -64,9 +72,9 @@ def _run(organization_id: int) -> None:
         with SessionLocal() as session, session.begin():
             results = train(session, organization_id)
         finished = Training("done", results)
-    except Exception:
+    except Exception as error:
         logging.getLogger("uvicorn.error").exception("Training failed")
-        finished = Training("failed")
+        finished = Training("failed", error=None if settings.app_env == "production" else _reason(error))
     forget_snapshot(organization_id)
     with _lock:
         _trainings[organization_id] = finished

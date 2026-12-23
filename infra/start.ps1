@@ -95,7 +95,8 @@ if (-not (Wait-Until { Test-Page 'http://localhost:8000/api/v1/health' } 90)) {
     Stop-WithMessage 'The API did not start. Look at the window named "RetainIQ API". If there is none, another program is using port 8000.'
 }
 # An API window left open from before an update can still run the old code.
-if (-not (Test-Page 'http://localhost:8000/api/v1/auth/options' '"email"')) {
+# It gets a moment first, because it may be restarting by itself.
+if (-not (Wait-Until { Test-Page 'http://localhost:8000/api/v1/health' '"restartNeeded":false' } 15)) {
     Stop-WithMessage 'An old API is still running. Close the window named "RetainIQ API", then start RetainIQ again.'
 }
 

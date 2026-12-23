@@ -477,6 +477,8 @@ export interface ImportResult {
 export interface TrainingState {
   status: "idle" | "running" | "done" | "failed";
   results: { id: "churn" | "ltv"; name: string; status: "deployed" | "not_better" | "skipped"; message: string }[];
+  /** What went wrong, when it failed on this computer. */
+  error: string | null;
 }
 
 export interface ImportOverview {
