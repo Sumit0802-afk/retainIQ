@@ -48,7 +48,8 @@ class Settings(BaseSettings):
     # Tried in this order when the first model is busy, too slow or at its usage limit. Comma-separated.
     gemini_fallback_models: str = "gemini-3.6-flash,gemini-3.8-flash"
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # utf-8-sig, because Notepad can save an invisible mark at the start that would hide the first setting.
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8-sig", extra="ignore")
 
     @property
     def cors_origin_list(self) -> list[str]:

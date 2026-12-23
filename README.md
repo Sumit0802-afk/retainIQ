@@ -34,7 +34,7 @@ pip install -r requirements.txt
 alembic upgrade head       # create the tables
 python -m scripts.seed     # load 2,000 synthetic customers
 python -m scripts.create_user demo@retainiq.example --name "Demo User"   # asks you to choose a password
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --reload-include .env --port 8000
 ```
 
 API docs: http://localhost:8000/docs. The endpoints are described in `docs/api.md`.

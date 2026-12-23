@@ -2,7 +2,9 @@
 
 import logging
 import smtplib
+import ssl
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid, parseaddr
 
 import httpx
 
@@ -33,22 +35,27 @@ def send_email(to: str, subject: str, body: str) -> None:
     if delivery == "console":
         logger.warning("Email is not set up, so this message is shown here instead.\n\n    To: %s\n    %s\n\n    %s\n", to, subject, body.replace("\n", "\n    "))
         return
-    message = EmailMessage()
-    message["From"], message["To"], message["Subject"] = settings.mail_from or settings.smtp_user, to, subject
-    message.set_content(body)
     try:
+        sender = settings.mail_from or settings.smtp_user
+        message = EmailMessage()
+        message["From"], message["To"], message["Subject"] = sender, to, subject
+        # Mail without these two is more likely to be treated as spam.
+        message["Date"], message["Message-ID"] = formatdate(localtime=True), make_msgid(domain=parseaddr(sender)[1].partition("@")[2] or None)
+        message.set_content(body)
+        secure = ssl.create_default_context()
         if settings.smtp_port == 465:
-            server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=15)
+            server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=15, context=secure)
         else:
             server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15)
         with server:
             if settings.smtp_port != 465:
-                server.starttls()
+                server.starttls(context=secure)
             if settings.smtp_user:
                 server.login(settings.smtp_user, settings.smtp_password.get_secret_value())
             server.send_message(message)
-    except (OSError, smtplib.SMTPException) as error:
-        logger.error("Couldn't send an email: %s", error)
+    # ValueError covers a password or address with characters that email doesn't allow.
+    except (OSError, smtplib.SMTPException, ValueError) as error:
+        logger.error("Couldn't send an email: %s. To check the settings, run: python -m scripts.test_email", error)
         raise DeliveryError("The email couldn't be sent. Try again in a minute.") from error
 
 

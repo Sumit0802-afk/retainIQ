@@ -1,6 +1,7 @@
 """Signup, codes, password reset, devices, two-step login and Google sign-in. Emails are caught, never sent."""
 
 import re
+import smtplib
 import time
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
@@ -15,6 +16,7 @@ from app.core.security import password_problems, totp_code
 from app.models import AuthCode, LoginEvent, OAuthAccount, Organization, User, UserSession
 from app.services import mailer, oauth
 from app.services.auth import device_name, normal_phone, now
+from scripts.test_email import file_problems, reason
 from tests.test_auth import PASSWORD, api, sign_in  # noqa: F401
 
 STRONG = "Mango-Tree-42"
@@ -288,3 +290,50 @@ def test_a_crash_still_reaches_the_website(api, monkeypatch, query, status, word
     reply = api().post("/api/v1/auth/verify-email", json={"email": "a@shop.example", "code": "123456"}, headers={"Origin": "http://localhost:3000"})
     assert reply.status_code == status and words in reply.json()["detail"]
     assert reply.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_email_uses_the_login_and_the_sender_separately(monkeypatch):
+    """Providers such as Brevo give a login that isn't the sender's address."""
+    calls = {}
+
+    class Server:
+        def __init__(self, host, port, timeout):
+            calls["host"] = host
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def starttls(self, context):
+            calls["checked"] = context.check_hostname
+
+        def login(self, user, password):
+            if password == "wrong":
+                raise smtplib.SMTPAuthenticationError(535, b"Authentication failed")
+            calls["login"] = user
+
+        def send_message(self, message):
+            calls["message"] = message
+
+    monkeypatch.setattr(smtplib, "SMTP", Server)
+    for name, value in {"smtp_host": "smtp-relay.brevo.com", "smtp_user": "1a2b@smtp-brevo.com", "smtp_password": SecretStr("key"), "mail_from": "me@shop.example"}.items():
+        monkeypatch.setattr(settings, name, value)
+    mailer.send_email("neha@shop.example", "Hello", "Your code is 123456")
+    assert calls["login"] == "1a2b@smtp-brevo.com" and calls["message"]["From"] == "me@shop.example" and calls["checked"]
+    assert calls["message"]["Date"] and calls["message"]["Message-ID"].endswith("@shop.example>")
+
+    monkeypatch.setattr(settings, "smtp_password", SecretStr("wrong"))
+    with pytest.raises(mailer.DeliveryError) as failure:
+        mailer.send_email("neha@shop.example", "Hello", "Hi")
+    assert "login or key is wrong" in reason(failure.value.__cause__)
+
+
+def test_env_mistakes_are_named(tmp_path):
+    path = tmp_path / ".env"
+    (tmp_path / ".env.txt").write_text("SMTP_HOST=x")
+    assert ".env.txt" in file_problems(path)[0]
+    path.write_text("\ufeffSMTP_HOST=mail.example\n#SMTP_USER=me\nSMTP_PASSWORD=x\nMAIL_FROM=a@b.c\nSMTP_HOST=\n", encoding="utf-8")
+    found = " ".join(file_problems(path))
+    assert "SMTP_HOST is in .env 2 times" in found and "SMTP_USER has a #" in found

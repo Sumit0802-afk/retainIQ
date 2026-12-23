@@ -1,6 +1,7 @@
 """Everything that happens before someone is signed in: signup, codes, login and password reset."""
 
 import json
+import logging
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
@@ -20,6 +21,7 @@ from app.services import auth as service
 from app.services import codes, mailer, oauth
 from app.services.auth import Visitor
 
+logger = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 OAUTH_COOKIE = "retainiq_oauth"
@@ -65,6 +67,8 @@ def send_quietly(db: Session, user: User | None, email: str, purpose: CodePurpos
         code, token = codes.create_code(db, user, purpose)
         db.commit()
         tasks.add_task(mailer.send_email_later, user.email, *codes.message_for(purpose, user.full_name, code, token))
+    elif user is None and settings.app_env != "production":
+        logger.warning("No code was sent, because no account uses the email that was entered.")
     return sent(email)
 
 

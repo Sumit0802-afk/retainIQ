@@ -78,6 +78,8 @@ The login pages show only what is set up. Put the keys in `backend/.env`, never 
 | GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | No GitHub button |
 | Text messages (Twilio) | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Mobile numbers are saved but not confirmed |
 
+To check the email settings, run `python -m scripts.test_email you@example.com` in `backend`. It sends a test and explains what went wrong, without showing the password.
+
 ## Where the figures come from
 
 - **Date:** figures are as of the newest `customer_features` snapshot, which is the day the seed script ran. Nothing after that date exists in the data.

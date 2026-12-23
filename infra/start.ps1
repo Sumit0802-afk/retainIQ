@@ -93,7 +93,7 @@ if (-not $migrated) { Stop-WithMessage 'The database tables could not be updated
 
 Write-Host '2 of 3  API'
 if (-not (Test-Port 8000)) {
-    Start-Window 'RetainIQ API (keep open)' $backend '.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000'
+    Start-Window 'RetainIQ API (keep open)' $backend '.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --reload-include .env --port 8000'
 }
 if (-not (Wait-Until { Test-Page 'http://localhost:8000/api/v1/health' } 90)) {
     Stop-WithMessage 'The API did not start. Look at the window named "RetainIQ API". If there is none, another program is using port 8000.'
