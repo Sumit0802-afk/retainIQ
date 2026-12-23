@@ -10,7 +10,7 @@ from email.utils import formataddr, formatdate, make_msgid, parseaddr
 import httpx
 
 from app.core.config import refresh_settings, settings
-from app.services.email_template import LOGO, LOGO_ID, to_html
+from app.services.email_template import to_html
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -72,7 +72,6 @@ def send_email(to: str, subject: str, body: str) -> None:
         message.set_content(body)
         # Mail apps that can't show the designed version use the plain text above.
         message.add_alternative(to_html(subject, body), subtype="html")
-        message.get_payload()[1].add_related(LOGO, "image", "png", cid=f"<{LOGO_ID}>", filename="retainiq.png", disposition="inline")
         secure = ssl.create_default_context()
         if settings.smtp_port == 465:
             server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=15, context=secure)

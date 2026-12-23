@@ -324,6 +324,7 @@ def test_email_uses_the_login_and_the_sender_separately(monkeypatch):
         monkeypatch.setattr(settings, name, value)
     mailer.send_email("neha@shop.example", "Hello", "Your code is 123456")
     assert calls["login"] == "1a2b@smtp-brevo.com" and calls["message"]["From"] == "RetainIQ <me@shop.example>" and calls["checked"]
+    assert [part.get_content_type() for part in calls["message"].walk()] == ["multipart/alternative", "text/plain", "text/html"]
     assert calls["message"]["Date"] and calls["message"]["Message-ID"].endswith("@shop.example>")
 
     monkeypatch.setattr(settings, "smtp_password", SecretStr("wrong"))

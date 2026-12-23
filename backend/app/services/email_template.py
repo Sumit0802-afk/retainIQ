@@ -2,12 +2,8 @@
 
 import re
 from html import escape
-from pathlib import Path
 
 from app.core.config import settings
-
-LOGO = (Path(__file__).resolve().parents[1] / "assets" / "email-logo.png").read_bytes()
-LOGO_ID = "retainiq-logo"
 
 FONT = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 CODE = re.compile(r"Your code is (\d{6})")
@@ -45,7 +41,6 @@ def to_html(subject: str, body: str) -> str:
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#272c39" style="max-width:520px;border:1px solid #363d4d;border-radius:22px">
 <tr><td style="padding:28px 32px 0">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="padding-right:12px"><img src="cid:{LOGO_ID}" alt="" width="56" style="display:block;border:0"></td>
 <td style="{FONT};font-size:21px;font-weight:700;color:#ffffff">RetainIQ</td></tr></table>
 <h1 style="margin:26px 0 12px;{FONT};font-size:24px;line-height:31px;font-weight:700;color:#ffffff">{escape(subject)}</h1>
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr><td width="56" height="4" bgcolor="#7269e3" style="font-size:0;line-height:0;border-radius:4px;background:linear-gradient(90deg,#7269e3,#98dee3)">&nbsp;</td></tr></table>
