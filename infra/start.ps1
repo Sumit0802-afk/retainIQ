@@ -46,18 +46,14 @@ function Start-Window([string]$title, [string]$folder, [string]$command) {
 Write-Host 'Starting RetainIQ. This can take a minute or two.'
 
 if (-not (Test-Path $python)) { Stop-WithMessage 'The backend is not set up on this computer yet. Follow "Backend" in README.md first.' }
-if (-not (Test-Path (Join-Path $frontend 'node_modules'))) { Stop-WithMessage 'The website is not set up on this computer yet. Follow "Frontend" in README.md first.' }
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { Stop-WithMessage 'Node.js is not installed. The website needs it. Get it from https://nodejs.org' }
 # Installs any new website packages that came with the latest code.
-$installed = Join-Path $frontend 'node_modules\.package-lock.json'
-if (-not (Test-Path $installed) -or (Get-Item (Join-Path $frontend 'package-lock.json')).LastWriteTime -gt (Get-Item -Force $installed).LastWriteTime) {
-    Write-Host 'Installing new website packages. This happens only after an update.'
-    Push-Location $frontend
-    npm.cmd install --no-audit --no-fund
-    $done = $LASTEXITCODE -eq 0
-    if ($done) { (Get-Item -Force $installed).LastWriteTime = Get-Date }
-    Pop-Location
-    if (-not $done) { Stop-WithMessage 'The website packages could not be installed. Check your internet connection, then start RetainIQ again.' }
+node (Join-Path $frontend 'scripts\install-packages.mjs') --report
+if ($LASTEXITCODE -eq 10) {
+    # A website that is already running doesn't notice new packages.
+    if (Test-Port 3000) { Stop-WithMessage 'New website packages were installed. Close the window named "RetainIQ website", then start RetainIQ again.' }
 }
+elseif ($LASTEXITCODE -ne 0) { Stop-WithMessage 'The website packages could not be installed. Close the RetainIQ windows, check your internet connection, then start RetainIQ again.' }
 # The same for Python packages. The copy in .venv shows which list was installed last.
 $wanted = Join-Path $backend 'requirements.txt'
 $last = Join-Path $backend '.venv\installed-requirements.txt'
