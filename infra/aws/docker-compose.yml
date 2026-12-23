@@ -1,0 +1,48 @@
+# Everything RetainIQ needs, on one server. setup.sh writes the .env file next to this one.
+name: retainiq
+
+services:
+  database:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: retainiq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run setup.sh first}
+      POSTGRES_DB: retainiq
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U retainiq -d retainiq"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: ../../backend
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    volumes:
+      - ./.env:/app/.env:ro
+
+  website:
+    build: ../../frontend
+    restart: unless-stopped
+
+  # The only part that the internet can reach. It gets the HTTPS certificate by itself and renews it.
+  entrance:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Run setup.sh first}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+
+volumes:
+  database:
+  certificates:

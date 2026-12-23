@@ -1,5 +1,7 @@
 # Put RetainIQ online for free
 
+To use AWS instead, see `docs/deploy-aws.md`.
+
 | Part | Runs on | Free plan limits that matter |
 | --- | --- | --- |
 | Website (`frontend`) | [Vercel](https://vercel.com) | For personal, non-commercial projects |

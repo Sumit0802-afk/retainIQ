@@ -59,7 +59,7 @@ Create an account on the login page, then open **Import data** and add your CSV 
 
 ### Put it online
 
-`docs/deploy.md` has the steps for free hosting.
+`docs/deploy-aws.md` has the steps for AWS, and `docs/deploy.md` for free hosting without it.
 
 ### 4. ML
 ```bash
