@@ -2,13 +2,14 @@
 
 import logging
 import smtplib
+import socket
 import ssl
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
 
 import httpx
 
-from app.core.config import settings
+from app.core.config import refresh_settings, settings
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -19,6 +20,7 @@ class DeliveryError(Exception):
 
 def email_delivery() -> str:
     """"email", "console" on a developer's computer, or "off" in production without an email account."""
+    refresh_settings()
     if settings.smtp_host:
         return "email"
     return "off" if settings.app_env == "production" else "console"
@@ -26,6 +28,31 @@ def email_delivery() -> str:
 
 def sms_ready() -> bool:
     return bool(settings.twilio_account_sid and settings.twilio_auth_token.get_secret_value() and settings.twilio_from)
+
+
+def reason(error: BaseException | None) -> str:
+    """What to do about it, in one or two sentences."""
+    if isinstance(error, smtplib.SMTPResponseException):
+        text = str(error.smtp_error).lower()
+        if "not yet activated" in text or "not activated" in text:
+            return "The email provider has not activated sending for your account yet. Ask its support to activate SMTP."
+        if error.smtp_code == 525 or "unauthorized ip" in text:
+            return "The email provider blocked this computer's internet address. In Brevo, open Settings > Security > Authorized IPs and allow it."
+        if isinstance(error, smtplib.SMTPAuthenticationError):
+            return "The login or key is wrong. Copy SMTP_USER and SMTP_PASSWORD again. For Gmail, use a 16-letter app password. For Brevo, use the login and key from its SMTP page."
+        if isinstance(error, smtplib.SMTPSenderRefused):
+            return "The provider refused MAIL_FROM. Verify that address as a sender first."
+    if isinstance(error, smtplib.SMTPRecipientsRefused):
+        return "The provider refused the address you are sending to. Check its spelling."
+    if isinstance(error, ssl.SSLCertVerificationError):
+        return "The secure connection could not be checked. An antivirus or office network may be scanning email. Turn off its email scanning, then try again."
+    if isinstance(error, socket.gaierror):
+        return "SMTP_HOST could not be found. Check its spelling and your internet connection."
+    if isinstance(error, (TimeoutError, ConnectionError, smtplib.SMTPServerDisconnected)):
+        return "The mail server didn't answer. Your network or firewall may block this port. Try SMTP_PORT=2525 with Brevo, or a mobile hotspot."
+    if isinstance(error, ValueError):
+        return "One of the values has a character that isn't allowed. Type SMTP_USER and MAIL_FROM again, and copy the key again."
+    return "The RetainIQ API window shows the full reason."
 
 
 def send_email(to: str, subject: str, body: str) -> None:
@@ -56,7 +83,8 @@ def send_email(to: str, subject: str, body: str) -> None:
     # ValueError covers a password or address with characters that email doesn't allow.
     except (OSError, smtplib.SMTPException, ValueError) as error:
         logger.error("Couldn't send an email: %s. To check the settings, run: python -m scripts.test_email", error)
-        raise DeliveryError("The email couldn't be sent. Try again in a minute.") from error
+        why = "Try again in a minute." if settings.app_env == "production" else reason(error)
+        raise DeliveryError(f"The email couldn't be sent. {why}") from error
 
 
 def send_email_later(to: str, subject: str, body: str) -> None:

@@ -11,12 +11,13 @@ from pydantic import SecretStr
 from sqlalchemy import func, select, text, update
 
 from app.api.deps import SESSION_COOKIE
+from app.core import config
 from app.core.config import settings
 from app.core.security import password_problems, totp_code
 from app.models import AuthCode, LoginEvent, OAuthAccount, Organization, User, UserSession
 from app.services import mailer, oauth
 from app.services.auth import device_name, normal_phone, now
-from scripts.test_email import file_problems, reason
+from scripts.test_email import file_problems
 from tests.test_auth import PASSWORD, api, sign_in  # noqa: F401
 
 STRONG = "Mango-Tree-42"
@@ -327,7 +328,22 @@ def test_email_uses_the_login_and_the_sender_separately(monkeypatch):
     monkeypatch.setattr(settings, "smtp_password", SecretStr("wrong"))
     with pytest.raises(mailer.DeliveryError) as failure:
         mailer.send_email("neha@shop.example", "Hello", "Hi")
-    assert "login or key is wrong" in reason(failure.value.__cause__)
+    assert "login or key is wrong" in str(failure.value)
+    monkeypatch.setattr(settings, "app_env", "production")
+    with pytest.raises(mailer.DeliveryError, match="Try again in a minute"):
+        mailer.send_email("neha@shop.example", "Hello", "Hi")
+
+
+def test_new_email_settings_apply_without_a_restart(monkeypatch, tmp_path):
+    path = tmp_path / ".env"
+    monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.setattr(config, "ENV_FILE", path)
+    monkeypatch.setitem(config.Settings.model_config, "env_file", path)
+    monkeypatch.setattr(config, "_loaded", None)
+    for name in config.Settings.model_fields:
+        monkeypatch.setattr(settings, name, getattr(settings, name))
+    path.write_text("SMTP_HOST=mail.example\n")
+    assert mailer.email_delivery() == "email" and settings.smtp_host == "mail.example"
 
 
 def test_env_mistakes_are_named(tmp_path):

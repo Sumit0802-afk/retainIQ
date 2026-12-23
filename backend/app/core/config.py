@@ -1,5 +1,10 @@
+from pathlib import Path
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Always this file, whichever folder the API is started from.
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 class Settings(BaseSettings):
@@ -49,11 +54,28 @@ class Settings(BaseSettings):
     gemini_fallback_models: str = "gemini-3.6-flash,gemini-3.8-flash"
 
     # utf-8-sig, because Notepad can save an invisible mark at the start that would hide the first setting.
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8-sig", extra="ignore")
+    model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8-sig", extra="ignore")
 
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
 
+def _saved_at() -> float | None:
+    return ENV_FILE.stat().st_mtime if ENV_FILE.exists() else None
+
+
 settings = Settings()
+_loaded = _saved_at()
+
+
+def refresh_settings() -> None:
+    """Picks up changes to .env in a running API, so new email keys work without a restart."""
+    global _loaded
+    saved = _saved_at()
+    if saved == _loaded:
+        return
+    _loaded = saved
+    fresh = Settings()
+    for name in Settings.model_fields:
+        setattr(settings, name, getattr(fresh, name))
