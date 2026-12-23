@@ -121,6 +121,9 @@ With `GEMINI_API_KEY` in `backend/.env`, `POST /assistant/messages` asks Gemini 
 1. Gemini gets the question, up to 10 earlier messages and the descriptions of 7 read-only tools in `app/services/assistant_tools.py`.
 2. It names the tools it needs. The API runs them on the same figures as the dashboards and sends the results back.
 3. Gemini words the answer. The table and links under it are built by the API, not by Gemini.
+4. `app/services/fact_check.py` compares every figure and customer name in the answer with the tool results. If something has no support, Gemini gets one chance to correct it. If it is still wrong, the wording is dropped and only the table, or a keyword reply, is shown.
+
+The check doesn't see numbers written as words or counts up to 10, and can't tell when a true figure is described wrongly. `python -m scripts.check_assistant` in `backend` gives the real Gemini 9 questions about the demo workspace and compares its answers with the database.
 
 Names, companies and figures from the tool results are sent to Google. Emails are not. Google may use what is sent on its free tier to improve its products, so use a paid key before loading real customer data.
 

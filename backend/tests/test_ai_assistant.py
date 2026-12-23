@@ -7,8 +7,12 @@ import pytest
 from google.genai import errors, types
 from pydantic import SecretStr
 
+from app.api.deps import SESSION_COOKIE
 from app.core.config import settings
+from app.models import Organization, User
 from app.services import ai_assistant
+from app.services.auth import start_session
+from app.services.fact_check import figures, find_problems
 from tests.test_api import client, get  # noqa: F401
 
 
@@ -133,3 +137,85 @@ def test_busy_model_is_retried_then_replaced(ask, monkeypatch, problems, models)
 def test_no_key_uses_the_basic_reply(client):  # noqa: F811
     reply = client.post("/api/v1/assistant/messages", json={"question": "Show top high-risk customers"}).json()
     assert "GEMINI_API_KEY" in reply["note"] and reply["table"]
+
+
+# The fact check
+
+TWO = [{"matching": "183", "listed": [
+    {"customer_id": "CUST0000001", "name": "Dev Chatterjee", "company": "Tarang Labs", "leaving_risk": "66%", "monthly_revenue": "₹5,229", "ltv": "₹1.6L"},
+    {"customer_id": "CUST0000002", "name": "Dev Naidu", "company": "Coral Analytics", "leaving_risk": "28%", "monthly_revenue": "₹5,727", "ltv": "₹28,579"},
+]}, {"change": "+3.2%", "at_risk_means": "leaving risk of 15% or more in the next 30 days"}]
+NAMES = ["Dev Chatterjee", "Dev Naidu", "Pranav Kulkarni"]
+
+
+@pytest.mark.parametrize("text", [
+    "Dev Chatterjee comes first, with a 66% risk and ₹5,229 a month. Dev Naidu is next at 28 percent.",
+    "Dev Chatterjee ko pehle call karein, unka LTV ₹1.6 lakh hai. Ye 2 customers sabse zaroori hain.",
+    "183 customers match. Revenue grew 3% and at risk means 15% or more in 30 days.",
+    "Dev Naidu pays Rs. 5,727 (₹5727).",
+    "Dev Chatterjee's risk is high.",
+    "Main isme madad nahi kar sakta.",
+])
+def test_supported_answers_pass(text):
+    assert find_problems(text, TWO, "Who?", [], NAMES) == []
+
+
+@pytest.mark.parametrize("text, problem", [
+    ("Dev Chatterjee has a 28% risk.", "28% for Dev Chatterjee"),
+    ("Dev Naidu pays Rs.9,000 a month.", "Rs.9,000 for Dev Naidu"),
+    ("Together they pay ₹10,956.", "₹10,956"),
+    ("There are 184 customers.", "184"),
+    ("The risk is 183%.", "183%"),
+    ("Call Dev Kulkarni first.", "Dev Kulkarni"),
+    ("Call Pranav Kulkarni first.", "Pranav Kulkarni"),
+])
+def test_unsupported_answers_are_found(text, problem):
+    assert find_problems(text, TWO, "Who?", [], NAMES) == [problem]
+
+
+def test_earlier_ai_answers_are_not_proof():
+    history = [{"role": "user", "text": "Is 77 a lot?"}, {"role": "assistant", "text": "Dev Naidu pays ₹8,888."}]
+    assert find_problems("Dev Naidu pays ₹8,888, and 77 is a lot.", [], "Sure?", history, NAMES) == ["₹8,888"]
+
+
+def test_figures_are_read_in_indian_units():
+    assert [(f.value, f.kind) for f in figures("₹1.45Cr, 2 lakh, 1,60,000 and ६६%")] == [(pytest.approx(1.45e7), "money"), (2e5, "money"), (160000, "plain"), (66, "percent")]
+
+
+def test_wrong_figure_is_corrected(ask):
+    gemini = FakeGemini(call("get_ltv"), types.Part(text="Average LTV is ₹98,76,543."), types.Part(text="Sorry, here is the forecast."))
+    reply = ask(gemini)
+    assert reply["text"] == "Sorry, here is the forecast." and "note" not in reply
+    assert "₹98,76,543" in gemini.sent[-1][-1].parts[0].text
+
+
+def test_answer_that_stays_wrong_is_never_shown(ask):
+    wrong = types.Part(text="They pay ₹98,76,543.")
+    reply = ask(FakeGemini(call("find_customers"), wrong))
+    assert "98,76,543" not in reply["text"] and reply["table"] and "didn't match" in reply["note"]
+    reply = ask(FakeGemini(wrong), "Show top high-risk customers")
+    assert "98,76,543" not in reply["text"] and reply["note"].startswith("Basic reply")
+
+
+def test_assistant_stays_inside_the_company(ask, client, db):  # noqa: F811
+    ours = get(client, "/customers?page_size=200")["rows"]
+    other = Organization(name="Other", slug="other")
+    db.add(other)
+    db.flush()
+    stranger = User(organization_id=other.id, email="s@other.example", full_name="S", role="admin")
+    db.add(stranger)
+    db.flush()
+    client.cookies.clear()
+    client.cookies.set(SESSION_COOKIE, start_session(db, stranger))
+    assert get(client, "/customers")["total"] == 0
+
+    tools = [("get_overview", {}), ("find_customers", {"status": "all", "limit": 10}), ("find_customers", {"search": ours[0]["name"]}),
+             ("get_customer", {"customer_id": ours[0]["id"]}), ("get_leaving_risk", {"range": "12m"}), ("get_ltv", {}), ("get_segments", {}), ("get_campaigns", {})]
+    for name, args in tools:
+        gemini = FakeGemini(call(name, **args), types.Part(text="ok"))
+        reply = ask(gemini)
+        told = json.dumps([results(gemini).response, reply], ensure_ascii=False)
+        assert not [c["name"] for c in ours if c["name"] in told or c["email"] in told], name
+    client.cookies.clear()
+    assert client.post("/api/v1/assistant/messages", json={"question": "Top customers?"}).status_code == 401
+

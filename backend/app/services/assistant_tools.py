@@ -87,9 +87,16 @@ class ToolBox:
         self.table: dict | None = None
         self.links: list[dict] = []
         self.calls: list[tuple[str, dict]] = []
+        # What Gemini was told, so its answer can be checked against it.
+        self.results: list[dict] = []
 
     def run(self, name: str, args: dict) -> dict:
+        result = self._run(name, args)
         self.calls.append((name, args))
+        self.results.append(result)
+        return result
+
+    def _run(self, name: str, args: dict) -> dict:
         tools = {
             "get_overview": self.get_overview, "find_customers": self.find_customers, "get_customer": self.get_customer,
             "get_leaving_risk": self.get_leaving_risk, "get_ltv": self.get_ltv, "get_segments": self.get_segments,
@@ -149,7 +156,7 @@ class ToolBox:
                 "rows": [[c.name, c.company, _risk(c), format_currency(c.mrr), format_currency(c.ltv)] for c in shown],
             }
             self._link("View customers", f"/customers?segment={segment}" if segment else "/customers")
-        return {"matching": format_number(len(rows)), "listed": [_brief(c) for c in shown]}
+        return {"matching": format_number(len(rows)), "monthly_revenue_of_all_matching": format_currency(total(rows, lambda c: c.mrr)), "listed": [_brief(c) for c in shown]}
 
     def get_customer(self, customer_id: str) -> dict:
         c = self.metrics.snapshot.find(customer_id.strip().upper())
@@ -160,7 +167,7 @@ class ToolBox:
             **_brief(c), "city": c.city, "billing": c.billing_cycle, "seats": c.seats, "customer_since": format_date(c.signup_date),
             "paid_so_far": format_currency(c.revenue_to_date), "expected_next_12_months": format_currency(c.predicted_ltv),
             "support_tickets_90_days": c.support_tickets90d, "sessions_per_week_oldest_first": c.weekly_usage,
-            "risk_factors": [{"factor": d["label"], "detail": d.get("detail", ""), "points": round(d["points"] * 100)} for d in c.risk_drivers],
+            "risk_factors": [{"factor": d["label"], "detail": d.get("detail", ""), "adds_to_risk": f"{d['points'] * 100:.0f} points"} for d in c.risk_drivers],
         }
 
     def get_leaving_risk(self, range: str = "30d") -> dict:
@@ -173,7 +180,7 @@ class ToolBox:
             "at_risk_means": f"leaving risk of {format_percent(AT_RISK, 0)} or more in the next 30 days",
             "at_risk_customers": format_number(data["at_risk_customers"]), "at_risk_monthly_revenue": format_currency(data["at_risk_mrr"]),
             "factors_among_at_risk": [
-                {"factor": d["label"], "customers": format_number(d["customers"]), "average_points": round(d["average_points"] * 100, 1)} for d in data["drivers"]
+                {"factor": d["label"], "customers": format_number(d["customers"]), "average_added": f"{d['average_points'] * 100:.1f} points"} for d in data["drivers"]
             ],
             "bands": [{"band": RISK_LABELS[b["band"]], "customers": format_number(b["customers"]), "monthly_revenue": format_currency(b["mrr"])} for b in data["bands"]],
             "plans": [{"plan": p["plan"], "left": format_number(p["churned"]), "monthly_rate": format_percent(p["churn_rate"])} for p in data["by_plan"]],
