@@ -15,7 +15,6 @@ import { EmptyState } from "@/components/ui/states";
 import { useStore } from "@/lib/persistent-store";
 import { AUTH_PATHS, safeNextPath, useSession } from "@/lib/session";
 import { themeStore } from "@/lib/stores";
-import { useIsWelcoming } from "@/lib/welcome";
 import { loadSession } from "@/services/account";
 import type { Account } from "@/types";
 
@@ -67,7 +66,6 @@ function Waiting() {
 export function AppShell({ children }: { children: ReactNode }) {
   const theme = useStore(themeStore);
   const session = useSession();
-  const isWelcoming = useIsWelcoming();
   const pathname = usePathname();
   const router = useRouter();
   const onLogin = AUTH_PATHS.includes(pathname);
@@ -94,6 +92,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [session.status, onLogin, isOpen, router]);
 
   let content: ReactNode;
+  let isReady = true;
   if (isOpen) content = children;
   else if (session.status === "unreachable") {
     content = (
@@ -105,12 +104,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   else if (!onLogin && session.status === "signed-in") {
     // The key starts every page afresh when the user changes.
     content = <SignedInShell key={session.account.user.id} account={session.account}>{children}</SignedInShell>;
-  } else content = <Waiting />;
+  } else {
+    content = <Waiting />;
+    isReady = false;
+  }
 
   return (
     <>
       {content}
-      {isWelcoming && session.status === "signed-in" && <Welcome account={session.account} />}
+      <Welcome isReady={isReady} />
       <Toaster position="top-center" offset={76} mobileOffset={76} theme={theme === "light" ? "light" : "dark"} toastOptions={{ style: { background: "var(--card)", borderColor: "var(--border-strong)", color: "var(--foreground)", fontFamily: "var(--font-sans)", fontSize: "0.9375rem" } }} />
     </>
   );

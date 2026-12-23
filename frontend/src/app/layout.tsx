@@ -17,11 +17,15 @@ export const viewport: Viewport = {
 // Runs before first paint so a saved theme never flashes.
 const applyTheme = `try{var t=JSON.parse(localStorage.getItem("retainiq:theme"));if(t==="midnight"||t==="light")document.documentElement.dataset.theme=t}catch(e){}`;
 
+// Also before first paint: the welcome plays once per visit, when the website is opened. A new tab is a new visit.
+// Pages that people open from an email or a form go straight to what they need.
+const startWelcome = `try{if(!sessionStorage.getItem("retainiq:welcomed")&&!/^\\/(terms|privacy|reset-password)/.test(location.pathname)){sessionStorage.setItem("retainiq:welcomed","1");document.documentElement.dataset.welcome="playing"}}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" data-theme="slate" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: applyTheme }} />
+        <script dangerouslySetInnerHTML={{ __html: applyTheme + startWelcome }} />
       </head>
       <body>
         <AppShell>{children}</AppShell>

@@ -1,4 +1,4 @@
-/* The greeting after signing in. The colours are the logo's own, deeper on light pages. */
+/* The greeting when the website is opened. The colours are the logo's own, deeper on light pages. */
 @property --hole {
   syntax: "<length>";
   inherits: false;
@@ -14,7 +14,7 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  display: flex;
+  display: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -27,6 +27,9 @@
   user-select: none;
   touch-action: none;
 }
+
+/* Set before first paint, and removed when the greeting is over. */
+[data-welcome] .welcome { display: flex; }
 
 [data-theme="light"] .welcome {
   --ink-one: #5b3fd0;

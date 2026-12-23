@@ -7,7 +7,6 @@ import { ArrowLeft, KeyRound, Mail, UserRound } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useResource } from "@/hooks/use-resource";
-import { startAway } from "@/lib/welcome";
 import { getAuthOptions, login, loginWithCode, loginWithTwoFactor, resendVerification, sendLoginCode, verifyEmail } from "@/services/account";
 import { API_URL } from "@/services/client";
 import type { CodeSent, LoginResult } from "@/types";
@@ -40,7 +39,7 @@ function OtherWays({ onEmailCode }: { onEmailCode: () => void }) {
       <p className="login-or">or</p>
       <div className="flex flex-wrap gap-3">
         {options.email !== "off" && <button type="button" onClick={onEmailCode} className="login-soft"><Mail className="size-4" aria-hidden />Email me a code</button>}
-        {providers.map((p) => <a key={p.id} href={`${API_URL}/auth/oauth/${p.id}`} onClick={startAway} className="login-soft">Continue with {p.name}</a>)}
+        {providers.map((p) => <a key={p.id} href={`${API_URL}/auth/oauth/${p.id}`} className="login-soft">Continue with {p.name}</a>)}
       </div>
     </div>
   );

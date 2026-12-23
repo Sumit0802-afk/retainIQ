@@ -2,11 +2,12 @@
 
 import "./welcome.css";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { endWelcome } from "@/lib/welcome";
-import type { Account } from "@/types";
 
-/** How long the greeting stays before it opens. The page behind it is already loading. */
-const STAY = 1900;
+/** Milliseconds the finished greeting stays, and how long it stays for people who asked for less motion. */
+const HOLD = 250;
+const STILL = 1300;
+/** Opens by then even if the server hasn't answered. The page behind it then says that RetainIQ is waking up. */
+const LIMIT = 3200;
 const OPEN = 650;
 
 /** Traced from public/retainiq-logo.png, one shape for each part that moves. */
@@ -48,21 +49,34 @@ function Mark() {
 }
 
 /**
- * Greets someone who has just signed in, then opens from the logo's dot onto their page.
+ * Plays when the website is opened, then opens from the logo's dot onto the login page or the dashboard.
+ * A script in the root layout decides whether it plays, by setting data-welcome before first paint. It is part of the
+ * first HTML and moves with CSS alone, so it starts before the rest of the website has loaded.
  * A tap or any key opens it at once.
  */
-export function Welcome({ account: { user, organization, lastLogin } }: { account: Account }) {
+export function Welcome({ isReady }: { isReady: boolean }) {
   const screen = useRef<HTMLDivElement>(null);
-  const [isOpening, setIsOpening] = useState(false);
-  const isFirst = lastLogin === null;
+  const [hasPlayed, setHasPlayed] = useState(false);
+  const [isLate, setIsLate] = useState(false);
+  const [isSkipped, setIsSkipped] = useState(false);
+  const isOpening = isSkipped || (hasPlayed && (isReady || isLate));
 
   useEffect(() => {
-    const open = () => setIsOpening(true);
-    const timer = setTimeout(open, STAY);
-    window.addEventListener("keydown", open);
+    if (!document.documentElement.dataset.welcome) return;
+    let hold: ReturnType<typeof setTimeout>;
+    let isGone = false;
+    const moving = screen.current?.getAnimations({ subtree: true }) ?? [];
+    void Promise.allSettled(moving.map((animation) => animation.finished)).then(() => {
+      if (!isGone) hold = setTimeout(() => setHasPlayed(true), moving.length ? HOLD : STILL);
+    });
+    const late = setTimeout(() => setIsLate(true), LIMIT);
+    const skip = () => setIsSkipped(true);
+    window.addEventListener("keydown", skip);
     return () => {
-      clearTimeout(timer);
-      window.removeEventListener("keydown", open);
+      isGone = true;
+      clearTimeout(hold);
+      clearTimeout(late);
+      window.removeEventListener("keydown", skip);
     };
   }, []);
 
@@ -73,21 +87,17 @@ export function Welcome({ account: { user, organization, lastLogin } }: { accoun
       screen.current?.style.setProperty("--x", `${dot.x + dot.width / 2}px`);
       screen.current?.style.setProperty("--y", `${dot.y + dot.height / 2}px`);
     }
-    const timer = setTimeout(endWelcome, OPEN);
+    const timer = setTimeout(() => delete document.documentElement.dataset.welcome, OPEN);
     return () => clearTimeout(timer);
   }, [isOpening]);
 
-  const greeting = `${isFirst ? "Welcome to RetainIQ" : "Welcome back"}, ${user.name.split(" ")[0]}`;
   return (
-    <div ref={screen} role="status" data-print="hide" data-opening={isOpening} className="welcome" onClick={() => setIsOpening(true)}>
+    <div ref={screen} aria-hidden data-print="hide" data-opening={isOpening} className="welcome" onClick={() => setIsSkipped(true)}>
       <Mark />
       <p className="welcome-title">
-        <span className="sr-only">{greeting}</span>
-        <span aria-hidden>
-          {greeting.split(" ").map((word, index) => <span key={index}><span className="welcome-word" style={order(index)}>{word}</span> </span>)}
-        </span>
+        {["Welcome", "to", "RetainIQ"].map((word, index) => <span key={word}><span className="welcome-word" style={order(index)}>{word}</span> </span>)}
       </p>
-      <p className="welcome-text">{isFirst ? "Your workspace is ready" : `Opening ${organization.name}`}</p>
+      <p className="welcome-text">Customer intelligence and retention</p>
     </div>
   );
 }

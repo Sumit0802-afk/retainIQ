@@ -1,7 +1,6 @@
 import type { Account, AuthOptions, CodeSent, DeviceSession, LoginEvent, LoginResult, OrganizationSettings, ProfileSettings, SignupInput } from "@/types";
 import { createPersistentStore } from "@/lib/persistent-store";
 import { getSession, setSession } from "@/lib/session";
-import { finishAway, startWelcome } from "@/lib/welcome";
 import { ApiError, request } from "./client";
 
 /** Sample mode has no login. Its one account is kept in this browser. */
@@ -23,13 +22,9 @@ const signIn = (account: Account) => setSession({ status: "signed-in", account }
 export async function loadSession() {
   try {
     signIn(await request<Account>({ path: "/auth/me", mock: sample.get, delay: 0 }));
-    finishAway(true);
   } catch (error) {
     // A signed-in user keeps their page during a short outage. Each card shows its own error.
-    if (error instanceof ApiError && error.status === 401) {
-      finishAway(false);
-      setSession({ status: "signed-out" });
-    }
+    if (error instanceof ApiError && error.status === 401) setSession({ status: "signed-out" });
     else if (getSession().status !== "signed-in") setSession({ status: "unreachable" });
   }
 }
@@ -45,10 +40,7 @@ export const getAuthOptions = () => request<AuthOptions>({ path: "/auth/options"
 
 /** Signs in when nothing else is needed. Otherwise the result says which step is next. */
 async function finish(result: LoginResult) {
-  if (result.account) {
-    startWelcome();
-    signIn(result.account);
-  }
+  if (result.account) signIn(result.account);
   return result;
 }
 
