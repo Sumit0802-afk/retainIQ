@@ -53,6 +53,10 @@ NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
 NEXT_PUBLIC_DATA_SOURCE=api
 ```
 
+### Add your own customers
+
+Create an account on the login page, then open **Import data** and add your CSV files. Each file has a sample to download and try. `docs/api.md` explains the columns.
+
 ### 4. ML
 ```bash
 cd ml

@@ -6,14 +6,15 @@ CACHE_SECONDS, because building it reads every customer's history.
 
 import threading
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 
-from sqlalchemy import func, select, text
+from sqlalchemy import exists, func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models import ChurnPrediction, Customer, CustomerFeature, LtvPrediction, ModelRun
+from app.models import ChurnPrediction, Customer, CustomerFeature, LtvPrediction, ModelRun, UsageEvent
 from app.services.customer_features import FULL_ENGAGEMENT_SESSIONS
 from app.services.scoring import BASELINE_NAME, Signals, band_for, baseline_churn, baseline_ltv
 
@@ -148,8 +149,14 @@ def _latest_predictions(session: Session, model, run: ModelRun | None, as_of: da
     return {row.customer_id: row for row in rows}
 
 
+def _has_usage(session: Session, organization_id: int) -> bool:
+    return bool(session.scalar(select(exists().where(
+        UsageEvent.customer_id == Customer.id, Customer.organization_id == organization_id, UsageEvent.event_type == "session"))))
+
+
 def build_snapshot(session: Session, organization_id: int) -> Snapshot:
     as_of = as_of_date(session, organization_id)
+    has_usage = _has_usage(session, organization_id)
     churn_run = _deployed(session, organization_id, "churn")
     ltv_run = _deployed(session, organization_id, "ltv")
     churn_predictions = _latest_predictions(session, ChurnPrediction, churn_run, as_of)
@@ -166,6 +173,7 @@ def build_snapshot(session: Session, organization_id: int) -> Snapshot:
             last_active_days=row["last_active_days"] if row["last_active_days"] is not None else row["tenure_days"],
             payment_failures_90d=row["failures"],
             support_tickets_90d=row["tickets"],
+            has_usage=has_usage,
         )
         probability, drivers = baseline_churn(signals)
         prediction = churn_predictions.get(row["id"])
@@ -197,7 +205,19 @@ def build_snapshot(session: Session, organization_id: int) -> Snapshot:
 
 _cache: dict[int, tuple[float, Snapshot]] = {}
 _refreshing: set[int] = set()
+# Goes up whenever a company's data changes, so a snapshot that was already being built from the old data isn't kept.
+_versions: Counter[int] = Counter()
 _lock = threading.Lock()
+
+
+def _build_and_keep(session: Session, organization_id: int) -> Snapshot:
+    with _lock:
+        version = _versions[organization_id]
+    snapshot = build_snapshot(session, organization_id)
+    with _lock:
+        if version == _versions[organization_id]:
+            _cache[organization_id] = (time.monotonic() + settings.cache_seconds, snapshot)
+    return snapshot
 
 
 def _refresh(organization_id: int) -> None:
@@ -205,9 +225,7 @@ def _refresh(organization_id: int) -> None:
 
     try:
         with SessionLocal() as session:
-            snapshot = build_snapshot(session, organization_id)
-        with _lock:
-            _cache[organization_id] = (time.monotonic() + settings.cache_seconds, snapshot)
+            _build_and_keep(session, organization_id)
     finally:
         with _lock:
             _refreshing.discard(organization_id)
@@ -227,13 +245,17 @@ def get_snapshot(session: Session, organization_id: int) -> Snapshot:
     with _lock:
         cached = _cache.get(organization_id)
     if cached is None:
-        snapshot = build_snapshot(session, organization_id)
-        with _lock:
-            _cache[organization_id] = (time.monotonic() + settings.cache_seconds, snapshot)
-        return snapshot
+        return _build_and_keep(session, organization_id)
     if cached[0] <= time.monotonic():
         refresh_in_background(organization_id)
     return cached[1]
+
+
+def forget_snapshot(organization_id: int) -> None:
+    """Call after a company's data or scores change, so its next request reads the database again."""
+    with _lock:
+        _versions[organization_id] += 1
+        _cache.pop(organization_id, None)
 
 
 def clear_snapshots() -> None:

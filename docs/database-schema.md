@@ -39,6 +39,7 @@ PostgreSQL 16. Models are in `backend/app/models`, and migrations are in `backen
 ## Choices to know about
 
 - Deleting an organization deletes all its data. Deleting a user keeps their campaigns and audit entries.
+- Imported customers have one subscription, from the day they joined. Their bills are made from their payments: a failed payment and its retries within 14 days share a bill.
 - Support tickets are `usage_events` with the type `support_ticket`.
 - Plan names are Free, Premium and Business, as in the frontend. `ml/scripts/generate_synthetic_data.py` still uses Basic, Pro and Business.
 - `customers.is_synthetic` and `model_runs.trained_on_synthetic` keep invented data separate from real data.

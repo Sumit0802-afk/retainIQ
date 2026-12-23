@@ -11,7 +11,6 @@ import argparse
 import math
 import random
 import sys
-from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 
@@ -20,6 +19,7 @@ from sqlalchemy.exc import OperationalError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.db.bulk import copy, reserve_ids
 from app.db.session import engine
 from app.models import AuditLog, Campaign, Customer, ModelRun, Organization, User
 from app.models.enums import UserRole
@@ -48,19 +48,6 @@ def poisson(rng: random.Random, mean: float) -> int:
         count += 1
         product *= rng.random()
     return count
-
-
-def copy(session: Session, table: str, columns: str, rows: Iterable[tuple]) -> None:
-    """PostgreSQL COPY, which is far faster than INSERT for large batches."""
-    with session.connection().connection.cursor() as cursor:
-        with cursor.copy(f"COPY {table} ({columns}) FROM STDIN") as stream:
-            for row in rows:
-                stream.write_row(row)
-
-
-def reserve_ids(session: Session, table: str, count: int) -> list[int]:
-    query = text("SELECT nextval(pg_get_serial_sequence(:t, 'id')) FROM generate_series(1, :n)")
-    return list(session.scalars(query, {"t": table, "n": count}))
 
 
 def make_batch(session: Session, rng: random.Random, organization_id: int, first: int, count: int, today: date) -> None:

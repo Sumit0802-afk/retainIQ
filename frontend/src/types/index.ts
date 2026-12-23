@@ -417,3 +417,74 @@ export interface NotificationSettings {
   modelAlerts: boolean;
   riskThreshold: number;
 }
+
+/* Importing a company's CSV files. */
+
+export type ImportKind = "customers" | "usage" | "payments" | "tickets";
+
+export interface ImportField {
+  key: string;
+  label: string;
+  help: string;
+  required: boolean;
+}
+
+export interface ImportProblem {
+  /** The row's number in a spreadsheet, where the column names are row 1. */
+  row: number;
+  column: string;
+  value: string;
+  message: string;
+}
+
+/** The choices someone makes about a file. Empty ones are worked out from the file. */
+export interface ImportChoices {
+  /** Our field to the file's column. */
+  mapping?: Record<string, string | null>;
+  /** The company's own plan names to ours. */
+  plans?: Record<string, Plan>;
+  dateOrder?: "auto" | "day" | "month";
+}
+
+export interface ImportPreview {
+  columns: string[];
+  samples: Record<string, string[]>;
+  fields: ImportField[];
+  mapping: Record<string, string | null>;
+  /** Labels of required fields without a column. Rows aren't checked until this is empty. */
+  missing: string[];
+  rows: number;
+  goodRows: number;
+  badRows: number;
+  newCustomers: number;
+  updatedCustomers: number;
+  /** At most 1,000. `badRows` is always the full count. */
+  problems: ImportProblem[];
+  plans: { name: string; customers: number; plan: Plan }[];
+  dateOrder: "day" | "month";
+  dateOrderSure: boolean;
+  dateExample: { text: string; date: string } | null;
+}
+
+export interface ImportResult {
+  saved: number;
+  skipped: number;
+  created: number;
+  updated: number;
+}
+
+export interface TrainingState {
+  status: "idle" | "running" | "done" | "failed";
+  results: { id: "churn" | "ltv"; name: string; status: "deployed" | "not_better" | "skipped"; message: string }[];
+}
+
+export interface ImportOverview {
+  isDemo: boolean;
+  asOf: string | null;
+  files: { kind: ImportKind; rows: number; customers: number; first: string | null; last: string | null }[];
+  warnings: string[];
+  /** Null while the simple formula is in use. */
+  churnModel: { version: string; trainedOn: string } | null;
+  ltvModel: { version: string; trainedOn: string } | null;
+  training: TrainingState;
+}

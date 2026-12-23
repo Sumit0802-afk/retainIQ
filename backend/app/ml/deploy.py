@@ -3,6 +3,7 @@
 A deployed run writes one prediction per current customer. The API then shows those instead of the formula.
 """
 
+import logging
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -12,7 +13,7 @@ import xgboost as xgb
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.ml.dataset import FEATURES, Dataset
+from app.ml.dataset import FEATURES, Dataset, build_dataset
 from app.models import ChurnPrediction, LtvPrediction, ModelRun
 
 ARTIFACTS = Path(__file__).resolve().parents[3] / "ml" / "artifacts"
@@ -58,17 +59,17 @@ def drivers(model, X: np.ndarray, probabilities: np.ndarray) -> list[list[dict]]
 
 def record_run(
     session: Session, organization_id: int, model_type: str, *, algorithm: str, baseline_algorithm: str, metrics: dict, baseline: dict,
-    evaluation: list, importance: list, split: str, rows: int, started: datetime, model,
+    evaluation: list, importance: list, split: str, rows: int, started: datetime, model, synthetic: bool,
 ) -> ModelRun:
     version = f"{'leaving' if model_type == 'churn' else 'ltv'}-{started:%Y%m%d-%H%M%S}"
-    path = ARTIFACTS / f"{version}.joblib"
+    path = ARTIFACTS / f"{version}-company-{organization_id}.joblib"
     path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump({"model": model, "features": FEATURES}, path)
     run = ModelRun(
         organization_id=organization_id, model_type=model_type, version=version, algorithm=algorithm, baseline_algorithm=baseline_algorithm,
         status="completed", metrics={**metrics, "evaluation": evaluation, "importance": importance}, baseline_metrics=baseline,
         parameters={"features": len(FEATURES), **{k: v for k, v in model.get_params().items() if v is not None and isinstance(v, (int, float, str)) and v == v}}, data_split={"description": split}, training_rows=rows,
-        trained_on_synthetic=True, artifact_path=str(path.relative_to(ARTIFACTS.parents[1])), started_at=started, finished_at=datetime.now(timezone.utc),
+        trained_on_synthetic=synthetic, artifact_path=str(path.relative_to(ARTIFACTS.parents[1])), started_at=started, finished_at=datetime.now(timezone.utc),
     )
     session.add(run)
     session.flush()
@@ -106,6 +107,25 @@ def write_predictions(session: Session, run: ModelRun, model, current: Dataset, 
     session.add_all(rows)
     session.flush()
     return len(rows)
+
+
+def rescore(session: Session, organization_id: int, day: date) -> None:
+    """Scores everyone again with the deployed models, after new data arrives."""
+    runs = session.scalars(select(ModelRun).where(ModelRun.organization_id == organization_id, ModelRun.status == "deployed")).all()
+    current = build_dataset(session, organization_id, [day]) if runs else None
+    for run in runs:
+        table = ChurnPrediction if run.model_type == "churn" else LtvPrediction
+        session.execute(delete(table).where(table.model_run_id == run.id))
+        try:
+            model = joblib.load(ARTIFACTS.parents[1] / run.artifact_path)["model"]
+        except Exception:
+            # The model's file is gone or unreadable, for example on a new computer. The formula takes over until the next training.
+            logging.getLogger("uvicorn.error").exception("Can't open the model %s", run.version)
+            run.status = "archived"
+            continue
+        if len(current):
+            write_predictions(session, run, model, current, day)
+    session.flush()
 
 
 def current_customers(data: Dataset, day: date) -> Dataset:

@@ -77,6 +77,6 @@ class CampaignOut(CamelModel):
 
 
 class OfferInput(CamelModel):
-    customer_id: str = Field(min_length=1, max_length=20)
+    customer_id: str = Field(min_length=1, max_length=64)
     offer: str = Field(min_length=1, max_length=120)
     message: str = Field(max_length=600)

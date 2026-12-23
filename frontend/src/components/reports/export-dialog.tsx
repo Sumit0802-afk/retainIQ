@@ -9,6 +9,7 @@ import { Dialog, DialogBody, DialogFooter } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/tabs";
 import { downloadReport } from "@/lib/download";
 import { formatNumber } from "@/lib/format";
+import { isMock } from "@/services/client";
 import type { Report } from "@/types";
 
 function ExportForm({ report, onClose }: { report: Report; onClose: () => void }) {
@@ -38,7 +39,7 @@ function ExportForm({ report, onClose }: { report: Report; onClose: () => void }
             ))}
           </div>
         </fieldset>
-        <p className="text-sm text-subtle">{formatNumber(report.rows.length)} rows of sample data.</p>
+        <p className="text-sm text-subtle">{formatNumber(report.rows.length)} rows{isMock ? " of sample data" : ""}.</p>
       </DialogBody>
       <DialogFooter><Button variant="ghost" onClick={onClose}>Cancel</Button><Button disabled={keys.length === 0} onClick={download}>Download</Button></DialogFooter>
     </>

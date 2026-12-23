@@ -29,7 +29,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="RetainIQ API",
-    description="Customer Intelligence and Retention Platform. All customer data is synthetic.",
+    description="Customer Intelligence and Retention Platform.",
     version="0.2.0",
     lifespan=lifespan,
 )

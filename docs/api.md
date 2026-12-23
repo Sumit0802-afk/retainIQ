@@ -39,6 +39,11 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 | `POST /offers` | Records an offer for one customer | Make an offer |
 | `GET /reports/{id}?range=` | `analytics`, `churn`, `ltv` or `revenue` report | Reports |
 | `GET /models` | Deployed churn and LTV models. Empty until one is trained | Model Monitor |
+| `GET /imports` | What the company has added, where its scores come from, and how the last training went | Import data |
+| `POST /imports/{kind}/preview` | Checks a CSV file and saves nothing. `kind` is `customers`, `usage`, `payments` or `tickets` | Import data |
+| `POST /imports/{kind}` | Saves the good rows of the file | Import data |
+| `DELETE /imports` | Deletes the company's customers, history, scores and campaigns. Admins only | Import data |
+| `POST /models/train` | Starts training on the company's own data, in the background | Import data |
 | `GET /notifications` | Alerts for the bell | Header |
 | `POST /assistant/messages` | An answer to `{"question": "...", "history": []}` | AI Assistant |
 
@@ -83,10 +88,31 @@ To check the email settings, run `python -m scripts.test_email you@example.com` 
 
 ## Where the figures come from
 
-- **Date:** figures are as of the newest `customer_features` snapshot, which is the day the seed script ran. Nothing after that date exists in the data.
+- **Date:** figures are as of the newest `customer_features` snapshot. For the demo workspace, that is the day the seed script ran. For imported data, it is the day after the newest record in the files, and never later than today.
 - **Churn and LTV scores:** until a model is deployed, they come from a rule-based baseline in `app/services/scoring.py`: low engagement, falling usage, failed payments, support tickets and inactivity each add points. It is a rule of thumb, not a prediction. When `model_runs` has a deployed run with rows in `churn_predictions` or `ltv_predictions`, those replace the baseline for current customers. `GET /meta` says which one is in use.
 - **Calculations:** `app/services/analytics.py` copies `frontend/src/mocks/metrics.ts`, so the pages work the same way with sample data and with the API.
-- **Speed:** the API reads every customer once and keeps the result in memory for `CACHE_SECONDS` (5 minutes). After that it rebuilds in the background and keeps answering from the old copy. With 100,000 customers, a rebuild takes about 6 seconds and pages answer in under 1.5 seconds. After loading new data, restart the API to see it straight away.
+- **Speed:** the API reads every customer once and keeps the result in memory for `CACHE_SECONDS` (5 minutes). After that it rebuilds in the background and keeps answering from the old copy. With 100,000 customers, a rebuild takes about 6 seconds and pages answer in under 1.5 seconds. After loading data with a script, restart the API to see it straight away. Imports and training on the website show at once.
+
+## Importing a company's data
+
+The Import data page sends a file twice: once to check it and once to save it, with the same column choices. Nothing is kept in between. `app/services/csv_files.py` reads and checks the file, and `app/services/imports.py` saves it.
+
+| File | Required columns | Optional columns |
+| --- | --- | --- |
+| Customers | ID, name, monthly amount, joined date | Left date, plan, email, company, city, billing cycle, seats |
+| Usage | Customer ID or email, date | Sessions |
+| Payments | Customer ID or email, date, amount | Status, paid or failed |
+| Support tickets | Customer ID or email, date | |
+
+- **Whose data:** files go to the signed-in user's own company. The demo workspace refuses imports.
+- **Column names** are matched automatically and can be changed. So can plan names, because RetainIQ has only Premium, Business and Free.
+- **Dates** such as 03/04/2026 are read day first, unless another date in the file shows that the month comes first. The page shows how one was read.
+- **Bad rows** are left out and listed with the reason. Amounts must be in rupees.
+- **The same file twice** changes nothing. Customers are matched by ID and updated, and nobody is deleted. The other files replace what is saved for the customers in the file, between the file's first and last date.
+- **A changed plan or amount** replaces the old one, so earlier months are worked out with the new one too.
+- **Limits:** 25 MB and 500,000 rows a file.
+- **Training** needs about 8 months of customers for leaving risk, and about 18 months of payments for LTV, with enough customers who left. A model goes live only if it beats its baseline. Otherwise the simple formula stays. New files are scored with the live model straight away.
+- **Sample files** are in `frontend/public/samples`, made by `python -m scripts.make_sample_files`. Customers whose email ends in `.example` count as invented, so Model Monitor says that a model trained on them says nothing about real customers.
 
 ## The AI Assistant
 
@@ -104,7 +130,6 @@ Without a key, or when Gemini fails, the reply comes from keyword matching, and 
 
 ## What is not real yet
 
-- **A new company starts empty.** Importing its customers is not built yet, so only the demo workspace has data.
 - **Passkeys** (signing in with a fingerprint or face) are not built. The way in without a password is an emailed code.
 - **Inviting people** from the website is not built. Use `scripts.create_user`.
 - **Nothing is sent to customers.** Creating a campaign saves it and fixes its audience: a random `holdoutPercent` share is held back for comparison. `POST /offers` writes an `offer.recorded` row in `audit_logs` and nothing else.

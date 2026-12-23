@@ -1,5 +1,5 @@
 import {
-  Blocks, ChartNoAxesCombined, Gem, House, Megaphone, MessageCircle, ScrollText, Settings, SlidersHorizontal, TrendingDown, Users, type LucideIcon,
+  Blocks, ChartNoAxesCombined, FileUp, Gem, House, Megaphone, MessageCircle, ScrollText, Settings, SlidersHorizontal, TrendingDown, Users, type LucideIcon,
 } from "lucide-react";
 
 export interface NavItem {
@@ -23,6 +23,7 @@ export const NAV_GROUPS: NavItem[][] = [
     { href: "/assistant", label: "AI Assistant", icon: MessageCircle },
   ],
   [
+    { href: "/import", label: "Import data", icon: FileUp },
     { href: "/reports", label: "Reports", icon: ScrollText },
     { href: "/models", label: "Model Monitor", icon: ChartNoAxesCombined },
     { href: "/settings", label: "Settings", icon: Settings },

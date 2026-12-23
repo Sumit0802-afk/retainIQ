@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import text
+from sqlalchemy import exists, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, get_metrics
+from app.models import Customer
 from app.services.analytics import Metrics
 
 router = APIRouter(tags=["health"])
@@ -24,7 +25,7 @@ def database_check(db: Session = Depends(get_db)):
 
 
 @router.get("/meta")
-def meta(metrics: Metrics = Depends(get_metrics)):
+def meta(db: Session = Depends(get_db), metrics: Metrics = Depends(get_metrics)):
     """Where the figures come from. Scores use a rule-based baseline until a model is deployed."""
     snapshot = metrics.snapshot
     return {
@@ -33,5 +34,5 @@ def meta(metrics: Metrics = Depends(get_metrics)):
         "currentCustomers": len(snapshot.current),
         "churnScores": snapshot.churn_source,
         "ltvScores": snapshot.ltv_source,
-        "syntheticData": True,
+        "syntheticData": bool(db.scalar(select(exists().where(Customer.organization_id == snapshot.organization_id, Customer.is_synthetic)))),
     }

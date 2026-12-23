@@ -22,8 +22,8 @@ class Customer(IdMixin, TimestampMixin, Base):
     )
 
     organization_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"))
-    # The ID people see, such as CUST0000001.
-    code: Mapped[str] = mapped_column(String(20))
+    # The ID people see, such as CUST0000001. Imported customers keep the ID from their company's own system.
+    code: Mapped[str] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(120))
     company: Mapped[str | None] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(255))

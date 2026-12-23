@@ -18,6 +18,8 @@ import { loadSession } from "@/services/account";
 import type { Account } from "@/types";
 
 const LOGIN_PATH = "/login";
+/** These work before a company has any customers. */
+const EMPTY_COMPANY_PATHS = ["/settings", "/import"];
 /** Anyone can read these, signed in or not. */
 const OPEN_PATHS = ["/terms", "/privacy"];
 
@@ -33,9 +35,9 @@ function SignedInShell({ account, children }: { account: Account; children: Reac
         <div className="flex min-w-0 flex-1 flex-col">
           <Header onOpenNav={() => setNavOpen(true)} />
           <main id="content" data-print="page" className="mx-auto w-full max-w-[1680px] flex-1 px-4 pb-10 pt-5 sm:px-6">
-            {account.hasData || pathname === "/settings" ? <Suspense>{children}</Suspense> : (
+            {account.hasData || EMPTY_COMPANY_PATHS.includes(pathname) ? <Suspense>{children}</Suspense> : (
               <Card>
-                <EmptyState icon={Database} title={`${account.organization.name} has no customers yet`} description="Your dashboards and scores appear here once your company's customer data is added." action={<Button asChild variant="outline"><Link href="/settings?tab=organization">Open organization settings</Link></Button>} />
+                <EmptyState icon={Database} title={`${account.organization.name} has no customers yet`} description="Your dashboards and scores appear here once you add your company's customer data." action={<Button asChild><Link href="/import">Import data</Link></Button>} />
               </Card>
             )}
           </main>

@@ -4,9 +4,9 @@ from datetime import date
 
 from sqlalchemy import func, select
 
+from app.ml.training import train_all
 from app.models import ChurnPrediction, Customer, LtvPrediction, ModelRun, Organization
 from scripts.seed import seed
-from scripts.train import train_all
 
 
 def test_training_records_and_deploys(db):

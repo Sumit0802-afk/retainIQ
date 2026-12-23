@@ -42,8 +42,9 @@ export async function request<T>({ path, method = "GET", body, mock, delay = 180
     method,
     // Sends the login cookie.
     credentials: "include",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    // The browser sets the type itself for files, because it adds a boundary.
+    headers: body === undefined || body instanceof FormData ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
   }).catch(() => {
     throw new Error(`The server can't be reached.${process.env.NODE_ENV === "development" ? " Close the RetainIQ windows, then double-click Start RetainIQ." : ""}`);
   });

@@ -1,4 +1,5 @@
-import type { Report } from "@/types";
+import { isMock } from "@/services/client";
+import type { ImportProblem, Report } from "@/types";
 
 function save(name: string, type: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -24,8 +25,14 @@ export function toCsv(columns: { key: string; label: string }[], rows: Record<st
 
 export function downloadReport(report: Report, format: "csv" | "json", keys: string[]) {
   const columns = report.columns.filter((c) => keys.includes(c.key));
-  const name = `retainiq-sample-${report.id}-report.${format}`;
+  const name = `retainiq-${isMock ? "sample-" : ""}${report.id}-report.${format}`;
   if (format === "csv") return save(name, "text/csv;charset=utf-8", toCsv(columns, report.rows));
   const rows = report.rows.map((row) => Object.fromEntries(columns.map((c) => [c.key, row[c.key]])));
-  save(name, "application/json", JSON.stringify({ report: report.name, period: report.period, sampleData: true, rows }, null, 2));
+  save(name, "application/json", JSON.stringify({ report: report.name, period: report.period, sampleData: isMock, rows }, null, 2));
+}
+
+/** The rows an import left out, to fix in a spreadsheet. */
+export function downloadProblems(kind: string, problems: ImportProblem[]) {
+  const columns = [{ key: "row", label: "Row" }, { key: "column", label: "Column" }, { key: "value", label: "Value" }, { key: "message", label: "Problem" }];
+  save(`retainiq-${kind}-problems.csv`, "text/csv;charset=utf-8", toCsv(columns, problems.map((p) => ({ ...p }))));
 }

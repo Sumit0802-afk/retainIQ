@@ -18,6 +18,8 @@ class Signals:
     last_active_days: int
     payment_failures_90d: int
     support_tickets_90d: int
+    # False when the company has never added usage data. Silence then says nothing about a customer.
+    has_usage: bool = True
 
 
 def band_for(probability: float) -> str:
@@ -33,12 +35,15 @@ def band_for(probability: float) -> str:
 
 def baseline_drivers(s: Signals) -> list[dict]:
     drivers = [
-        {"label": "Low engagement", "detail": f"Engagement score {s.engagement} of 100", "points": 0.62 * (1 - s.engagement / 100) ** 2.6},
         {"label": "Failed payments", "detail": f"{s.payment_failures_90d} in the last 90 days", "points": 0.08 * s.payment_failures_90d},
         {"label": "Support tickets", "detail": f"{s.support_tickets_90d} in the last 90 days", "points": 0.04 * max(0, s.support_tickets_90d - 2)},
-        {"label": "Inactivity", "detail": f"Last active {s.last_active_days} days ago", "points": 0.14 if s.last_active_days > 14 else 0.0},
         {"label": "Base rate", "detail": "Applied to every customer", "points": 0.01},
     ]
+    if s.has_usage:
+        drivers += [
+            {"label": "Low engagement", "detail": f"Engagement score {s.engagement} of 100", "points": 0.62 * (1 - s.engagement / 100) ** 2.6},
+            {"label": "Inactivity", "detail": f"Last active {s.last_active_days} days ago", "points": 0.14 if s.last_active_days > 14 else 0.0},
+        ]
     if s.sessions_previous_30d >= 8 and s.sessions_30d < 0.6 * s.sessions_previous_30d:
         drop = 1 - s.sessions_30d / s.sessions_previous_30d
         drivers.append({"label": "Falling usage", "detail": f"{s.sessions_30d} sessions in 30 days, down from {s.sessions_previous_30d}", "points": 0.18 * drop})
