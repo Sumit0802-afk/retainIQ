@@ -1,4 +1,4 @@
-/* The greeting when the website is opened. The colours are the logo's own, deeper on light pages. */
+/* The greeting when the website is opened. The colours are the logo's own. */
 @property --hole {
   syntax: "<length>";
   inherits: false;
@@ -31,11 +31,11 @@
 /* Set before first paint, and removed when the greeting is over. */
 [data-welcome] .welcome { display: flex; }
 
+/* Always dark, so on the light theme it brings the dark theme's colours along. */
 [data-theme="light"] .welcome {
-  --ink-one: #5b3fd0;
-  --ink-two: #4a6fe0;
-  --ink-three: #1f9fc0;
-  --glow: #5f55d61f;
+  --background: #1c202a;
+  --foreground: #edeff5;
+  --muted-foreground: #b0b7c8;
 }
 
 .welcome-mark { width: clamp(10.5rem, 46vw, 15rem); height: auto; margin-bottom: 1.75rem; overflow: visible; }
@@ -51,10 +51,10 @@
 .welcome-dot { fill: var(--ink-three); transform-box: fill-box; transform-origin: center; animation: welcome-dot 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) 0.88s both; }
 .welcome-ring { fill: none; stroke: var(--ink-three); stroke-width: 5; transform-box: fill-box; transform-origin: center; animation: welcome-ring 0.8s ease-out 0.95s both; }
 
-/* A hole grows from the dot until the page behind is all there is. */
+/* A hole grows from the dot until the page behind is all there is. Its edge is soft, because that page can be light. */
 .welcome[data-opening="true"] {
   pointer-events: none;
-  mask-image: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent var(--hole), #000 calc(var(--hole) + 1px));
+  mask-image: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent var(--hole), #000 calc(var(--hole) + 9rem));
   animation: welcome-open 0.65s cubic-bezier(0.6, 0, 0.3, 1) both;
 }
 
@@ -65,7 +65,7 @@
 @keyframes welcome-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes welcome-dot { from { transform: scale(0); } }
 @keyframes welcome-ring { from { opacity: 0; } 1% { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
-@keyframes welcome-open { from { --hole: 0px; } to { --hole: 100vmax; } }
+@keyframes welcome-open { from { --hole: -9rem; } to { --hole: 100vmax; } }
 
 /* Nothing moves for people who asked for that. The greeting fades away instead. */
 @media (prefers-reduced-motion: reduce) {
