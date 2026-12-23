@@ -20,6 +20,31 @@ async function toError(response: Response) {
   return new ApiError(typeof detail === "string" ? detail : `The server returned an error (${response.status}).`, response.status);
 }
 
+const ONLINE = process.env.NODE_ENV === "production";
+const WAKE_LIMIT = 100_000;
+const WAKE_PAUSE = 4_000;
+
+/**
+ * Free hosting puts the API to sleep when nobody uses it, and it needs about a minute to start. Until then the hosting
+ * service answers in its place, never with JSON.
+ */
+const isFromApi = (response: Response) => response.status === 204 || (response.headers.get("content-type") ?? "").includes("json");
+
+/** Reads are asked again until the API is awake. A change is sent only once, so nothing can be saved twice. */
+async function send(url: string, options: RequestInit) {
+  const giveUpAt = Date.now() + WAKE_LIMIT;
+  while (true) {
+    const response = await fetch(url, options).catch(() => null);
+    if (response && isFromApi(response)) return response;
+    if (!ONLINE) {
+      if (response) return response;
+      throw new Error("The server can't be reached. Close the RetainIQ windows, then double-click Start RetainIQ.");
+    }
+    if (options.method !== "GET" || !navigator.onLine || Date.now() > giveUpAt) throw new Error("The server can't be reached. It may be starting up, so try again in a minute.");
+    await new Promise((resolve) => setTimeout(resolve, WAKE_PAUSE));
+  }
+}
+
 interface RequestOptions<T> {
   path: string;
   method?: "GET" | "POST" | "PATCH" | "DELETE";
@@ -38,15 +63,13 @@ export async function request<T>({ path, method = "GET", body, mock, delay = 180
     await new Promise((resolve) => setTimeout(resolve, delay));
     return mock();
   }
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await send(`${API_URL}${path}`, {
     method,
     // Sends the login cookie.
     credentials: "include",
     // The browser sets the type itself for files, because it adds a boundary.
     headers: body === undefined || body instanceof FormData ? undefined : { "Content-Type": "application/json" },
     body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
-  }).catch(() => {
-    throw new Error(`The server can't be reached.${process.env.NODE_ENV === "development" ? " Close the RetainIQ windows, then double-click Start RetainIQ." : ""}`);
   });
   if (response.status === 404 && nullIfMissing) return null as T;
   if (response.status === 401) setSession({ status: "signed-out" });

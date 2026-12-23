@@ -11,7 +11,6 @@ from sqlalchemy import func, select
 
 from app.api.deps import SESSION_COOKIE, get_db
 from app.main import app
-from app.ml import deploy
 from app.models import AuditLog, Customer, Invoice, ModelRun, Organization, Payment, Subscription, UsageEvent, User
 from app.services import training
 from app.services.auth import start_session
@@ -250,8 +249,7 @@ def test_too_little_history_keeps_the_formula(company, db):
     assert get(client, "/imports")["churnModel"] is None
 
 
-def test_sample_files_import_and_train(company, db, monkeypatch, tmp_path):
-    monkeypatch.setattr(deploy, "ARTIFACTS", tmp_path / "ml" / "artifacts")
+def test_sample_files_import_and_train(company, db):
     client = company("acme")
     for kind in ("customers", "usage", "payments", "tickets"):
         content = (SAMPLES / f"sample-{kind}.csv").read_bytes()
@@ -265,14 +263,14 @@ def test_sample_files_import_and_train(company, db, monkeypatch, tmp_path):
     assert len(runs) == 2 and all(run.trained_on_synthetic for run in runs)
     print(results)
 
-    # New data is scored by the same model straight away, even if its file has gone missing since.
+    # New data is scored by the same model straight away. If the model has gone missing, the formula takes over.
     live = [run for run in runs if run.status == "deployed"]
     send(client, "customers", "id,name,amount,joined\nNEW-1,New Person,500,2026-12-01\n")
     assert get(client, "/imports")["asOf"] == "2026-12-20"
     if live:
         assert db.get_one(ModelRun, live[0].id).status == "deployed"
-        for path in (tmp_path / "ml" / "artifacts").iterdir():
-            path.unlink()
+        live[0].artifact = None
+        db.flush()
         send(client, "customers", "id,name,amount,joined\nNEW-1,New Person,500,2026-12-01\n")
         db.expire_all()
         assert db.get_one(ModelRun, live[0].id).status == "archived"

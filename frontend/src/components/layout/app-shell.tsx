@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Database } from "lucide-react";
+import { Database, LoaderCircle } from "lucide-react";
 import { Toaster } from "sonner";
 import { AssistantProvider } from "@/components/assistant/assistant-provider";
 import { Header } from "@/components/header/header";
@@ -47,6 +47,20 @@ function SignedInShell({ account, children }: { account: Account; children: Reac
   );
 }
 
+/** Blank at first, because the answer usually comes at once. A sleeping server needs about a minute. */
+function Waiting() {
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setIsSlow(true), 3000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <main role="status" className="mx-auto max-w-lg px-4 py-20">
+      {isSlow ? <Card><EmptyState icon={LoaderCircle} title="RetainIQ is waking up" description="The server sleeps when nobody uses it. This takes about a minute, and the page opens by itself." /></Card> : <p className="sr-only">Loading</p>}
+    </main>
+  );
+}
+
 /** Decides between the login page and the app. The API checks every request itself, so this is not what protects the data. */
 export function AppShell({ children }: { children: ReactNode }) {
   const theme = useStore(themeStore);
@@ -81,14 +95,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   else if (session.status === "unreachable") {
     content = (
       <main className="mx-auto max-w-lg px-4 py-20">
-        <Card role="alert"><EmptyState title="RetainIQ can't be reached" description="Check that the API and the database are running, then try again." action={<Button variant="outline" onClick={() => void loadSession()}>Try again</Button>} /></Card>
+        <Card role="alert"><EmptyState title="RetainIQ can't be reached" description={process.env.NODE_ENV === "production" ? "Check your internet connection, then try again in a minute." : "Check that the API and the database are running, then try again."} action={<Button variant="outline" onClick={() => void loadSession()}>Try again</Button>} /></Card>
       </main>
     );
   } else if (onLogin && session.status === "signed-out") content = children;
   else if (!onLogin && session.status === "signed-in") {
     // The key starts every page afresh when the user changes.
     content = <SignedInShell key={session.account.user.id} account={session.account}>{children}</SignedInShell>;
-  } else content = <p role="status" className="sr-only">Loading</p>;
+  } else content = <Waiting />;
 
   return (
     <>

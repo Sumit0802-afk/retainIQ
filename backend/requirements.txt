@@ -9,6 +9,8 @@ pytest
 httpx
 numpy
 scikit-learn
-xgboost
+# The Linux version of xgboost brings 200 MB of graphics card files. Servers don't need them.
+xgboost; platform_system != "Linux"
+xgboost-cpu; platform_system == "Linux"
 joblib
 google-genai

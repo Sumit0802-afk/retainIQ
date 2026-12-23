@@ -3,6 +3,7 @@
 A deployed run writes one prediction per current customer. The API then shows those instead of the formula.
 """
 
+import io
 import logging
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.ml.dataset import FEATURES, Dataset, build_dataset
 from app.models import ChurnPrediction, LtvPrediction, ModelRun
 
+# Where models were kept before they moved into the database.
 ARTIFACTS = Path(__file__).resolve().parents[3] / "ml" / "artifacts"
 
 # Plain-language reasons shown on the customer page. Several features can share one reason.
@@ -62,14 +64,13 @@ def record_run(
     evaluation: list, importance: list, split: str, rows: int, started: datetime, model, synthetic: bool,
 ) -> ModelRun:
     version = f"{'leaving' if model_type == 'churn' else 'ltv'}-{started:%Y%m%d-%H%M%S}"
-    path = ARTIFACTS / f"{version}-company-{organization_id}.joblib"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"model": model, "features": FEATURES}, path)
+    artifact = io.BytesIO()
+    joblib.dump({"model": model, "features": FEATURES}, artifact, compress=3)
     run = ModelRun(
         organization_id=organization_id, model_type=model_type, version=version, algorithm=algorithm, baseline_algorithm=baseline_algorithm,
         status="completed", metrics={**metrics, "evaluation": evaluation, "importance": importance}, baseline_metrics=baseline,
         parameters={"features": len(FEATURES), **{k: v for k, v in model.get_params().items() if v is not None and isinstance(v, (int, float, str)) and v == v}}, data_split={"description": split}, training_rows=rows,
-        trained_on_synthetic=synthetic, artifact_path=str(path.relative_to(ARTIFACTS.parents[1])), started_at=started, finished_at=datetime.now(timezone.utc),
+        trained_on_synthetic=synthetic, artifact=artifact.getvalue(), started_at=started, finished_at=datetime.now(timezone.utc),
     )
     session.add(run)
     session.flush()
@@ -117,9 +118,9 @@ def rescore(session: Session, organization_id: int, day: date) -> None:
         table = ChurnPrediction if run.model_type == "churn" else LtvPrediction
         session.execute(delete(table).where(table.model_run_id == run.id))
         try:
-            model = joblib.load(ARTIFACTS.parents[1] / run.artifact_path)["model"]
+            model = joblib.load(io.BytesIO(run.artifact) if run.artifact else ARTIFACTS.parents[1] / run.artifact_path)["model"]
         except Exception:
-            # The model's file is gone or unreadable, for example on a new computer. The formula takes over until the next training.
+            # The model is gone or unreadable, for example an old file on a new computer. The formula takes over until the next training.
             logging.getLogger("uvicorn.error").exception("Can't open the model %s", run.version)
             run.status = "archived"
             continue

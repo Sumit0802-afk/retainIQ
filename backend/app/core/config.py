@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Always this file, whichever folder the API is started from.
@@ -25,8 +25,11 @@ class Settings(BaseSettings):
 
     # Where the website is, for the links in emails.
     website_url: str = "http://localhost:3000"
-    # Where this API is, for Google and GitHub to send people back to.
+    # Where this API is, for Google and GitHub to send people back to. Online, the website passes requests on to the API,
+    # so it is the website's address unless set.
     api_url: str = "http://localhost:8000"
+    # True when a hosting service passes requests on. The visitor's address then comes from X-Forwarded-For.
+    behind_proxy: bool = False
 
     # Email for codes and alerts. While it is empty, codes appear in the API's window, except in production.
     smtp_host: str = ""
@@ -59,9 +62,29 @@ class Settings(BaseSettings):
     # utf-8-sig, because Notepad can save an invisible mark at the start that would hide the first setting.
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_file_encoding="utf-8-sig", extra="ignore")
 
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg(cls, value: str) -> str:
+        """Database hosts give an address that starts with postgresql:// or postgres://, without naming the driver."""
+        value = value.strip().strip("'\"")
+        scheme, separator, rest = value.partition("://")
+        return f"postgresql+psycopg://{rest}" if separator and scheme in ("postgresql", "postgres") else value
+
+    @field_validator("website_url", "api_url")
+    @classmethod
+    def no_slash_at_the_end(cls, value: str) -> str:
+        return value.strip().rstrip("/")
+
+    @model_validator(mode="after")
+    def find_api_online(self):
+        if self.app_env == "production" and "api_url" not in self.model_fields_set:
+            self.api_url = self.website_url
+        return self
+
     @property
     def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        origins = [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+        return origins if self.website_url in origins else [*origins, self.website_url]
 
 
 def _saved_at() -> float | None:

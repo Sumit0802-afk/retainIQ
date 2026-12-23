@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import CheckConstraint, Computed, DateTime, ForeignKey, Index, Numeric, String, UniqueConstraint, func, text
+from sqlalchemy import CheckConstraint, Computed, DateTime, ForeignKey, Index, LargeBinary, Numeric, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -43,6 +43,10 @@ class ModelRun(IdMixin, Base):
     data_split: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
     training_rows: Mapped[int | None]
     trained_on_synthetic: Mapped[bool]
+    # The trained model itself. Hosting services erase files on every restart, so a copy lives here.
+    # Read only when it is asked for, because lists of runs don't need it.
+    artifact: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    # Models trained before that column existed are only in this file.
     artifact_path: Mapped[str | None] = mapped_column(String(255))
     error: Mapped[str | None]
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

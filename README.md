@@ -57,6 +57,10 @@ NEXT_PUBLIC_DATA_SOURCE=api
 
 Create an account on the login page, then open **Import data** and add your CSV files. Each file has a sample to download and try. `docs/api.md` explains the columns.
 
+### Put it online
+
+`docs/deploy.md` has the steps for free hosting.
+
 ### 4. ML
 ```bash
 cd ml

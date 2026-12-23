@@ -62,7 +62,7 @@ Every endpoint needs a login, except `/health`, `/health/database` and the `/aut
 - **Forgotten passwords:** the reply is the same whether or not the email has an account. A recently used password is refused, and every device is signed out.
 - **Alerts:** a sign-in from a new device, or after several wrong passwords, is marked in the history and sent by email.
 - **Guessing:** after 5 wrong passwords for one login from one address, that pair is blocked for 15 minutes. The count is in memory, so restarting the API clears it.
-- **When you deploy:** set `APP_ENV=production`, so the cookie is only sent over HTTPS. Put the website and the API on the same domain, such as `app.example.com` and `api.example.com`, because browsers don't send this cookie between unrelated domains.
+- **Online:** `docs/deploy.md` explains the hosting. `APP_ENV=production` sends the cookie only over HTTPS, and the website passes API requests on, because browsers don't send this cookie between unrelated domains.
 
 People who sign up get their own company and are its admin. To add someone to an existing company, use the script in `backend`:
 

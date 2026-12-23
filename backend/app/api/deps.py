@@ -1,6 +1,7 @@
 from fastapi import Cookie, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.models import Organization, User
 from app.services.analytics import Metrics
@@ -12,7 +13,11 @@ SESSION_COOKIE = "retainiq_session"
 
 
 def get_visitor(request: Request) -> Visitor:
-    return Visitor(device_name(request.headers.get("user-agent", "")), request.client.host if request.client else None)
+    address = request.client.host if request.client else None
+    if settings.behind_proxy:
+        # The first address is the visitor. Without this, everyone would share the host's address and its limits.
+        address = request.headers.get("x-forwarded-for", "").split(",")[0].strip()[:45] or address
+    return Visitor(device_name(request.headers.get("user-agent", "")), address)
 
 
 def get_user(db: Session = Depends(get_db), token: str | None = Cookie(None, alias=SESSION_COOKIE)) -> User:

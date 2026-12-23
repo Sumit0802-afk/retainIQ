@@ -57,7 +57,16 @@ async def explain_crashes(request: Request, call_next):
         logging.getLogger("uvicorn.error").exception("%s %s failed", request.method, request.url.path)
         if isinstance(getattr(error, "orig", None), (UndefinedColumn, UndefinedTable)):
             return JSONResponse(status_code=503, content={"detail": "The database needs an update. Close the RetainIQ windows, then start RetainIQ again."})
-        return JSONResponse(status_code=500, content={"detail": "Something went wrong on the server. The RetainIQ API window shows why."})
+        where = "" if settings.app_env == "production" else " The RetainIQ API window shows why."
+        return JSONResponse(status_code=500, content={"detail": f"Something went wrong on the server.{where}"})
+
+
+@app.middleware("http")
+async def never_cache(request: Request, call_next):
+    """Replies belong to one signed-in user, so no browser or hosting service may keep a copy."""
+    response = await call_next(request)
+    response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 # Added last, so that every reply above gets its headers.
@@ -75,4 +84,5 @@ app.add_middleware(
 async def database_unreachable(_: Request, error: OperationalError):
     """A clear message instead of a bare 500 when PostgreSQL is stopped."""
     logging.getLogger("uvicorn.error").warning("Can't reach PostgreSQL: %s", error.orig)
-    return JSONResponse(status_code=503, content={"detail": "The database can't be reached. Start Docker Desktop, then try again."})
+    what_to_do = "Try again in a minute." if settings.app_env == "production" else "Start Docker Desktop, then try again."
+    return JSONResponse(status_code=503, content={"detail": f"The database can't be reached. {what_to_do}"})

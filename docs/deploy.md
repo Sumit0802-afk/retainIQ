@@ -1,0 +1,41 @@
+# Put RetainIQ online for free
+
+| Part | Runs on | Free plan limits that matter |
+| --- | --- | --- |
+| Website (`frontend`) | [Vercel](https://vercel.com) | For personal, non-commercial projects |
+| API and models (`backend`) | [Render](https://render.com/docs/free) | 512 MB memory. Sleeps after 15 minutes without visitors and needs about a minute to wake |
+| PostgreSQL | [Neon](https://neon.com/docs/introduction/plans) | 1 GB. Doesn't expire |
+| Email codes | [Brevo](https://www.brevo.com) | 300 emails a day |
+
+Visitors only open the website. It passes every `/api/v1` request on to the API (`frontend/next.config.ts`), because browsers block the login cookie between two unrelated addresses.
+
+## Steps
+
+1. **Neon:** create a project in the Singapore region and copy its connection string, which starts with `postgresql://`.
+2. **Brevo:** verify the sender address under Settings > Senders, Domains, IPs. Then copy the login and SMTP key from https://app.brevo.com/settings/keys/smtp.
+3. **Render:** choose New > Blueprint and connect this repository. Render reads `render.yaml` and asks for the values below. When it is done, copy the API's address, such as `https://retainiq-api.onrender.com`, and check that `/api/v1/health/database` under it says `connected`.
+4. **Vercel:** import this repository, set Root Directory to `frontend`, and add the variable `API_ORIGIN` with the API's address. Deploy, then copy the website's address.
+5. **Render again:** set `WEBSITE_URL` to the website's address and save. Until this is right, signing in is refused with "This website may not use the API."
+
+| Value on Render | What to enter |
+| --- | --- |
+| `DATABASE_URL` | Neon's connection string, exactly as copied |
+| `WEBSITE_URL` | `http://localhost:3000` at first. Step 5 changes it |
+| `SMTP_USER`, `SMTP_PASSWORD` | Brevo's login and SMTP key |
+| `MAIL_FROM` | The verified sender address |
+| `GEMINI_API_KEY` | The key from your own `backend/.env` |
+
+Keep these values out of git, chats and screenshots.
+
+The online database starts empty, so create an account on the website, then add files under Import data and train the models there. Accounts and customers on your own computer stay where they are.
+
+## Good to know
+
+- **Updates:** every push to `main` deploys the website and the API again. New database migrations run when the API starts.
+- **Models** are saved in the database, because Render erases files on every restart.
+- **Email:** Render's free plan blocks ports 25, 465 and 587, so Gmail's SMTP doesn't work there. Brevo also answers on 2525. For a `gmail.com` sender without its own domain, Brevo sends from a replacement address, and such emails can land in spam.
+- **No code arrives?** Look at Transactional > Logs in Brevo, then Logs in Render. Brevo can also block unknown servers under Settings > Security > Authorized IPs.
+- **Locked out because email stopped?** Set `LOGIN_EMAIL_CODE` to `false` on Render.
+- **Google and GitHub login** use the website's address online: `https://<website>/api/v1/auth/oauth/google/callback`.
+- **Before showing it to someone,** open the website a few minutes early so that the server is awake.
+- **Limits by visitor** use the address in `X-Forwarded-For`. Someone who calls the Render address directly can fake it. The limits per account and per code still apply.
