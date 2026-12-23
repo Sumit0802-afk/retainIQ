@@ -93,6 +93,13 @@ The login pages show only what is set up. Put the keys in `backend/.env`, never 
 
 To check the email settings, run `python -m scripts.test_email you@example.com` in `backend`. It sends a test and explains what went wrong, without showing the password.
 
+### Keeping emails out of Spam
+
+- **The sender decides most of it.** Inboxes check that the server may send for the address in `MAIL_FROM` (SPF, DKIM and DMARC). A `gmail.com` address passes only through `smtp.gmail.com`. Through Brevo or Amazon SES, use an address on a domain you own, and add the provider's DNS records.
+- **Amazon SES:** `SMTP_HOST=email-smtp.<region>.amazonaws.com`, port 587, with SMTP credentials made on its SMTP settings page, not an AWS access key. New accounts are in a sandbox that only sends to verified addresses, until AWS approves production access.
+- **Links** to `localhost` are left out of emails. They appear once `WEBSITE_URL` is a public address.
+- `scripts.test_email` warns when `MAIL_FROM` and `SMTP_HOST` don't fit together.
+
 ## Where the figures come from
 
 - **Date:** figures are as of the newest `customer_features` snapshot. For the demo workspace, that is the day the seed script ran. For imported data, it is the day after the newest record in the files, and never later than today.

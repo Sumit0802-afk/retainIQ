@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -80,6 +81,11 @@ class Settings(BaseSettings):
         if self.app_env == "production" and "api_url" not in self.model_fields_set:
             self.api_url = self.website_url
         return self
+
+    @property
+    def is_online(self) -> bool:
+        """False while the website only opens on this computer."""
+        return urlsplit(self.website_url).hostname not in ("localhost", "127.0.0.1", "::1")
 
     @property
     def cors_origin_list(self) -> list[str]:

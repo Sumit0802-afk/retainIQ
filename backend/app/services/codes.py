@@ -71,7 +71,8 @@ def create_code(session: Session, user: User, purpose: CodePurpose) -> tuple[str
 
 def message_for(purpose: CodePurpose, name: str, code: str, token: str) -> tuple[str, str]:
     lines = [f"Hi {name},", "", f"Your code is {code}", "", "It works for 10 minutes."]
-    if purpose is CodePurpose.RESET_PASSWORD:
+    # A link to localhost makes an email look like spam, and opens nothing on a phone.
+    if purpose is CodePurpose.RESET_PASSWORD and settings.is_online:
         lines += ["", "Or open this link to choose a new password:", f"{settings.website_url}/reset-password?token={token}"]
     lines += ["", "If you didn't ask for this, you can ignore this email. Never share the code with anyone."]
     return SUBJECTS[purpose], "\n".join(lines)

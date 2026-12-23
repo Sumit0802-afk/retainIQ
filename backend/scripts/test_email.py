@@ -14,7 +14,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.config import ENV_FILE, settings
 from app.db.session import SessionLocal
 from app.models import User
-from app.services.mailer import DeliveryError, email_delivery, reason, send_email
+from app.services.mailer import DeliveryError, email_delivery, reason, send_email, spam_risk
 
 NAMES = ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM")
 
@@ -78,6 +78,9 @@ def main() -> None:
     problems = file_problems(ENV_FILE) + setting_problems()
     for problem in problems:
         print(f"PROBLEM: {problem}")
+    risk = spam_risk()
+    if risk:
+        print(f"SPAM RISK: {risk}\n")
     if email_delivery() != "email":
         sys.exit(1)
 

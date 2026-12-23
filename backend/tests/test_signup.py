@@ -16,7 +16,9 @@ from app.core.config import settings
 from app.core.security import password_problems, totp_code
 from app.models import AuthCode, LoginEvent, OAuthAccount, Organization, User, UserSession
 from app.services import mailer, oauth
-from app.services.email_template import to_html
+from app.models.enums import CodePurpose
+from app.services.codes import message_for
+from app.services.email_template import new_password_advice, to_html
 from app.services.auth import device_name, normal_phone, now
 from scripts.test_email import file_problems
 from tests.test_auth import PASSWORD, api, sign_in  # noqa: F401
@@ -125,7 +127,8 @@ def test_change_email_before_confirming(api, db, inbox):  # noqa: F811
     post(browser, "verify-email", 204, email="right@shop.example", code=latest_code(inbox))
 
 
-def test_forgot_password_by_code_and_by_link(api, db, inbox):  # noqa: F811
+def test_forgot_password_by_code_and_by_link(api, db, inbox, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(settings, "website_url", "https://app.shop.example")
     join(api(), inbox)
     signed_in, _ = sign_in(api, "neha.v", STRONG)
     count = len(inbox)
@@ -325,7 +328,7 @@ def test_email_uses_the_login_and_the_sender_separately(monkeypatch):
     mailer.send_email("neha@shop.example", "Hello", "Your code is 123456")
     assert calls["login"] == "1a2b@smtp-brevo.com" and calls["message"]["From"] == "RetainIQ <me@shop.example>" and calls["checked"]
     assert [part.get_content_type() for part in calls["message"].walk()] == ["multipart/alternative", "text/plain", "text/html"]
-    assert calls["message"]["Date"] and calls["message"]["Message-ID"].endswith("@shop.example>")
+    assert calls["message"]["Date"] and calls["message"]["Auto-Submitted"] == "auto-generated" and calls["message"]["Message-ID"] is None
 
     monkeypatch.setattr(settings, "smtp_password", SecretStr("wrong"))
     with pytest.raises(mailer.DeliveryError) as failure:
@@ -396,3 +399,21 @@ def test_email_design_escapes_names_and_only_links_to_us():
     html = to_html("Hello", f"Hi <b>x</b> https://bad.example/a\n\nYour code is 123456\n\nOpen this:\n{settings.website_url}/reset-password?token=abc")
     assert "<b>x" not in html and 'href="https://bad' not in html
     assert ">123456<" in html and f'href="{settings.website_url}/reset-password?token=abc"' in html
+
+
+@pytest.mark.parametrize(("sender", "host", "risky"), [
+    ("RetainIQ <me@gmail.com>", "smtp-relay.brevo.com", True), ("me@gmail.com", "email-smtp.ap-south-1.amazonaws.com", True),
+    ("me@gmail.com", "smtp.gmail.com", False), ("hello@retainiq.example", "smtp-relay.brevo.com", False),
+])
+def test_a_free_address_through_another_provider_is_a_spam_risk(monkeypatch, sender, host, risky):
+    monkeypatch.setattr(settings, "mail_from", sender)
+    monkeypatch.setattr(settings, "smtp_host", host)
+    assert bool(mailer.spam_risk()) is risky
+
+
+def test_emails_link_to_the_website_only_when_it_is_online(monkeypatch):
+    text = lambda: message_for(CodePurpose.RESET_PASSWORD, "Neha", "123456", "abc")[1] + new_password_advice()  # noqa: E731
+    monkeypatch.setattr(settings, "website_url", "http://localhost:3000")
+    assert "http" not in text()
+    monkeypatch.setattr(settings, "website_url", "https://app.shop.example")
+    assert "https://app.shop.example/reset-password?token=abc" in text() and "https://app.shop.example/forgot-password" in text()

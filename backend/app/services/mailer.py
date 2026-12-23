@@ -5,12 +5,20 @@ import smtplib
 import socket
 import ssl
 from email.message import EmailMessage
-from email.utils import formataddr, formatdate, make_msgid, parseaddr
+from email.utils import formataddr, formatdate, parseaddr
 
 import httpx
 
 from app.core.config import refresh_settings, settings
 from app.services.email_template import to_html
+
+# Free addresses, and the servers that may send for them.
+FREE_MAIL = {
+    **dict.fromkeys(("gmail.com", "googlemail.com"), ("gmail.com", "googlemail.com")),
+    **dict.fromkeys(("outlook.com", "hotmail.com", "live.com"), ("outlook.com", "office365.com")),
+    **dict.fromkeys(("yahoo.com", "yahoo.in", "yahoo.co.in"), ("yahoo.com",)),
+    "icloud.com": ("me.com",),
+}
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -39,6 +47,8 @@ def reason(error: BaseException | None) -> str:
             return "The email provider has not activated sending for your account yet. Ask its support to activate SMTP."
         if error.smtp_code == 525 or "unauthorized ip" in text:
             return "The email provider blocked this computer's internet address. In Brevo, open Settings > Security > Authorized IPs and allow it."
+        if "address is not verified" in text or "address not verified" in text:
+            return "Amazon SES only sends from verified addresses. In its sandbox, the address you send to must be verified too."
         if isinstance(error, smtplib.SMTPAuthenticationError):
             return "The login or key is wrong. Copy SMTP_USER and SMTP_PASSWORD again. For Gmail, use a 16-letter app password. For Brevo, use the login and key from its SMTP page."
         if isinstance(error, smtplib.SMTPSenderRefused):
@@ -56,6 +66,19 @@ def reason(error: BaseException | None) -> str:
     return "The RetainIQ API window shows the full reason."
 
 
+def spam_risk() -> str | None:
+    """Why inboxes may distrust the sender, when the settings alone show it."""
+    address = parseaddr(settings.mail_from or settings.smtp_user)[1].lower()
+    domain = address.partition("@")[2]
+    own_servers = FREE_MAIL.get(domain)
+    if own_servers and not settings.smtp_host.lower().endswith(own_servers):
+        return (
+            f"MAIL_FROM is a {domain} address, but the email is sent through {settings.smtp_host}. Only {domain}'s own server can prove that it sent such an email, "
+            "so inboxes often put it in Spam. Send through that address's own server, or use an address on a domain you own and have verified with the provider."
+        )
+    return None
+
+
 def send_email(to: str, subject: str, body: str) -> None:
     delivery = email_delivery()
     if delivery == "off":
@@ -67,8 +90,8 @@ def send_email(to: str, subject: str, body: str) -> None:
         name, address = parseaddr(settings.mail_from or settings.smtp_user)
         message = EmailMessage()
         message["From"], message["To"], message["Subject"] = formataddr((name or settings.app_name, address)), to, subject
-        # Mail without these two is more likely to be treated as spam.
-        message["Date"], message["Message-ID"] = formatdate(localtime=True), make_msgid(domain=address.partition("@")[2] or None)
+        # The provider adds the Message-ID. One made here would claim to come from gmail.com, which looks forged.
+        message["Date"], message["Auto-Submitted"] = formatdate(localtime=True), "auto-generated"
         message.set_content(body)
         # Mail apps that can't show the designed version use the plain text above.
         message.add_alternative(to_html(subject, body), subtype="html")

@@ -20,6 +20,7 @@ from app.schemas.auth import (
 from app.services import auth as service
 from app.services import codes, mailer, oauth
 from app.services.auth import Visitor
+from app.services.email_template import new_password_advice
 
 logger = logging.getLogger("uvicorn.error")
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -100,7 +101,7 @@ def open_session(db: Session, user: User, visitor: Visitor, method: str, remembe
         reason = "from a new device" if warning == "new_device" else "after several wrong passwords"
         tasks.add_task(mailer.send_email_later, user.email, "New sign-in to RetainIQ", (
             f"Hi {user.full_name},\n\nSomeone signed in to your account {reason}: {visitor.device}, address {visitor.ip_address or 'unknown'}.\n\n"
-            f"If this was you, there is nothing to do. If not, choose a new password now: {settings.website_url}/forgot-password"))
+            f"If this was you, there is nothing to do. If not, {new_password_advice()}"))
     return LoginResult(step="done", account=service.account(db, user))
 
 
@@ -276,7 +277,7 @@ def reset_password(data: ResetInput, tasks: BackgroundTasks, db: Session = Depen
     row.used_at = codes.now()
     db.commit()
     tasks.add_task(mailer.send_email_later, user.email, "Your RetainIQ password was changed", (
-        f"Hi {user.full_name},\n\nYour password was changed, and every device was signed out.\n\nIf this wasn't you, reset it again now: {settings.website_url}/forgot-password"))
+        f"Hi {user.full_name},\n\nYour password was changed, and every device was signed out.\n\nIf this wasn't you, {new_password_advice()}"))
 
 
 # Google and GitHub

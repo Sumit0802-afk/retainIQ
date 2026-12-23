@@ -9,6 +9,13 @@ FONT = "font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 CODE = re.compile(r"Your code is (\d{6})")
 
 
+def new_password_advice() -> str:
+    """The end of a security alert. Links to localhost are left out, because they make an email look like spam."""
+    if settings.is_online:
+        return f"choose a new password now: {settings.website_url}/forgot-password"
+    return 'choose a new password now with "Forgot password" on the sign-in page.'
+
+
 def _paragraph(text: str) -> str:
     code = CODE.fullmatch(text)
     if code:

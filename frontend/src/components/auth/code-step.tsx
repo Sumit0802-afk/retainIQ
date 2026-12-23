@@ -56,6 +56,7 @@ export function CodeStep({ label, title, sent, button, maybe, onCode, onResend, 
         {maybe ? "If this email has an account, a six-digit code is on its way to " : "Enter the six-digit code sent to "}<strong className="break-all text-[var(--ink)]">{sent.email}</strong>.
       </StepHeader>
       {options?.email === "console" && <p className="login-note py-3 text-sm">Email isn&apos;t set up on this computer yet. Your code is in the window named <strong>RetainIQ API</strong>, in the taskbar.</p>}
+      {options?.email === "email" && <p className="text-sm text-[var(--soft-ink)]">Not in your inbox? Look in Spam, and choose &quot;Not spam&quot; so the next one arrives normally.</p>}
       <FormError>{error}</FormError>
       <CodeInput value={code} onChange={setCode} invalid={Boolean(error)} />
       <MainButton busy={busy} disabled={times.expires === 0}>{button}</MainButton>
