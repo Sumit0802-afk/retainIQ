@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Popover } from "@/components/ui/popover";
 import { useStore } from "@/lib/persistent-store";
 import { useAccount } from "@/lib/session";
-import { themeStore } from "@/lib/stores";
+import { dashboardAssistantStore, themeStore } from "@/lib/stores";
 import { isMock } from "@/services/client";
 
 function SampleDataNote() {
@@ -38,6 +38,8 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
   const pathname = usePathname();
   const theme = useStore(themeStore);
   const light = theme === "light";
+  const assistantDocked = useStore(dashboardAssistantStore).open;
+  const onDashboard = pathname === "/dashboard" && hasData;
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -50,6 +52,12 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  function openAssistant() {
+    // Wide screens have room for it beside the dashboard.
+    if (onDashboard && !isMock && window.matchMedia("(min-width: 96rem)").matches) dashboardAssistantStore.set({ open: true });
+    else setOpen(true);
+  }
+
   return (
     <header data-print="hide" className="sticky top-0 z-30 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4 sm:gap-3 sm:px-6">
       <Button variant="ghost" size="icon" aria-label="Open navigation" className="-ml-2 lg:hidden" onClick={onOpenNav}><MenuIcon /></Button>
@@ -61,7 +69,7 @@ export function Header({ onOpenNav }: { onOpenNav: () => void }) {
       <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
         {isMock && <SampleDataNote />}
         {pathname !== "/assistant" && (
-          <Button variant="ghost" size="icon" aria-label="Open AI Assistant" className={pathname === "/dashboard" && hasData ? "xl:hidden" : undefined} onClick={() => setOpen(true)}><MessageCircle /></Button>
+          <Button variant="ghost" size="icon" aria-label="Open AI Assistant" className={onDashboard ? (isMock ? "xl:hidden" : assistantDocked ? "2xl:hidden" : undefined) : undefined} onClick={openAssistant}><MessageCircle /></Button>
         )}
         <Notifications />
         <Button variant="ghost" size="icon" aria-label={light ? "Use dark theme" : "Use light theme"} className="hidden sm:inline-flex" onClick={() => themeStore.set(light ? "slate" : "light")}>

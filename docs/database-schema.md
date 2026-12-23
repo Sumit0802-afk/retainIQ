@@ -26,6 +26,8 @@ PostgreSQL 16. Models are in `backend/app/models`, and migrations are in `backen
 | `campaigns` | A retention campaign | `organizations`, `users` |
 | `campaign_assignments` | A customer's place in a campaign: treatment or holdout | `campaigns`, `customers` |
 | `campaign_outcomes` | What happened to that customer | `campaign_assignments` |
+| `dashboard_layouts` | One person's dashboard widgets, for each view | `users`, `organizations` |
+| `dashboard_insights` | A set of insights that Gemini wrote for one choice of filters | `organizations`, `users` |
 
 ## Rules the database enforces
 

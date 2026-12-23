@@ -111,7 +111,23 @@ def ask_gemini(question: str, history: list[dict], tools: ToolBox | None, client
         raise AssistantError(_explain(error)) from error
 
 
-def _with_fallback(client: genai.Client, contents: list, config: types.GenerateContentConfig, tools: ToolBox | None, check: Check) -> str:
+def ask_for_json(prompt: str, instructions: str, schema: type, check: Check, correction: str, client: genai.Client | None = None) -> str:
+    """Gemini's answer as JSON in the shape of `schema`, for pages that need more than a sentence."""
+    config = types.GenerateContentConfig(
+        system_instruction=instructions, response_mime_type="application/json", response_schema=schema,
+        thinking_config=types.ThinkingConfig(thinking_level="low"),
+    )
+    contents = [types.Content(role="user", parts=[types.Part(text=prompt)])]
+    try:
+        return _with_fallback(client or make_client(), contents, config, None, check, correction)
+    except AssistantError:
+        raise
+    except Exception as error:
+        logger.warning("Gemini request failed: %s", error)
+        raise AssistantError(_explain(error)) from error
+
+
+def _with_fallback(client: genai.Client, contents: list, config: types.GenerateContentConfig, tools: ToolBox | None, check: Check, correction: str = CORRECTION) -> str:
     """Tries each model in turn until one answers. The first overloaded model gets one second chance."""
     main = settings.gemini_model
     spares = [name.strip() for name in settings.gemini_fallback_models.split(",") if name.strip()]
@@ -123,7 +139,7 @@ def _with_fallback(client: genai.Client, contents: list, config: types.GenerateC
             # Each attempt starts from the question, because a model signs its own messages.
             if tools:
                 tools.reset()
-            return _converse(client, model, list(contents), config, tools, check)
+            return _converse(client, model, list(contents), config, tools, check, correction)
         except (errors.APIError, *TIMEOUTS) as error:
             code = error.code if isinstance(error, errors.APIError) else TOO_SLOW
             if code not in (*OVERLOADED, LIMIT_REACHED, TOO_SLOW):
@@ -139,7 +155,7 @@ def _with_fallback(client: genai.Client, contents: list, config: types.GenerateC
             logger.warning("%s answered with error %s. Trying %s.", model, code, models[0])
 
 
-def _converse(client: genai.Client, model: str, contents: list, config: types.GenerateContentConfig, tools: ToolBox | None, check: Check) -> str:
+def _converse(client: genai.Client, model: str, contents: list, config: types.GenerateContentConfig, tools: ToolBox | None, check: Check, correction: str = CORRECTION) -> str:
     corrected = False
     for _ in range(MAX_ROUNDS):
         response = client.models.generate_content(model=model, contents=contents, config=config)
@@ -156,7 +172,7 @@ def _converse(client: genai.Client, model: str, contents: list, config: types.Ge
                 raise UnsupportedAnswer("The AI's wording didn't match your data, so it was left out.")
             corrected = True
             contents.append(response.candidates[0].content)
-            contents.append(types.Content(role="user", parts=[types.Part(text=CORRECTION.format(problems=", ".join(problems)))]))
+            contents.append(types.Content(role="user", parts=[types.Part(text=correction.format(problems=", ".join(problems)))]))
             continue
         # Gemini remembers nothing between requests, so its own message goes back together with the results.
         contents.append(response.candidates[0].content)

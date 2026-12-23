@@ -30,6 +30,13 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 | `GET /customers` | One page of customers. Query: `search`, `plan`, `status`, `risk`, `segment`, `page`, `page_size` (up to 200), `sort`, `direction` | Customers, search |
 | `GET /customers/{id}` | One customer, by code such as `CUST0000001` | Customer page |
 | `GET /analytics/dashboard?range=` | KPIs, growth, plans, top at-risk customers, revenue impact | Dashboard |
+| `GET /dashboard/overview` | KPI cards, charts, segments, cohorts, revenue, forecast and health, for the chosen filters | Dashboard |
+| `GET /dashboard/history` | Scores on earlier dates. Separate, because the first request after new data takes a second or two | Dashboard |
+| `GET /dashboard/customers` | One page of a list. Query: `view`, `since`, `until`, `search`, `member_of`, `min_ltv`, `max_ltv`, `sort`, `direction`, `page`, `page_size` (up to 100) | Dashboard |
+| `GET /dashboard/customers/export` | The whole list, up to 20,000 rows | Dashboard |
+| `GET /dashboard/insights` | The saved AI insights and actions, or rule-based ones. Never calls Gemini | Dashboard |
+| `POST /dashboard/insights` | Writes new insights with Gemini and saves them. Not for viewers | Dashboard |
+| `GET`, `PATCH /dashboard/layout`, `DELETE /dashboard/layout/{view}` | This person's own widgets in the admin, manager or analyst view | Dashboard |
 | `GET /analytics/churn?range=` | Churn rate, risk bands, factors, high-risk list | Churn Intelligence |
 | `GET /analytics/ltv` | LTV averages, distribution, tiers, top 50 | LTV Analytics |
 | `GET /segments` | The 9 segments with their figures | Segmentation, campaign form |
@@ -93,13 +100,25 @@ To check the email settings, run `python -m scripts.test_email you@example.com` 
 - **Calculations:** `app/services/analytics.py` copies `frontend/src/mocks/metrics.ts`, so the pages work the same way with sample data and with the API.
 - **Speed:** the API reads every customer once and keeps the result in memory for `CACHE_SECONDS` (5 minutes). After that it rebuilds in the background and keeps answering from the old copy. With 100,000 customers, a rebuild takes about 6 seconds and pages answer in under 1.5 seconds. After loading data with a script, restart the API to see it straight away. Imports and training on the website show at once.
 
+### The dashboard
+
+Every `/dashboard` request for figures takes the same filters: `range` (`7d`, `30d`, `90d`, `12m`, `all`, or `custom` with `from` and `to`), `interval`, `plan`, `segment`, `risk`, `industry`, `min_revenue` and `max_revenue`. The company always comes from the login.
+
+- **Revenue at risk** is each customer's leaving risk times their monthly revenue.
+- **Risk and segment filters** use each customer's latest score, for earlier dates too.
+- **Earlier scores** are worked out from the data known on that day, with today's model. Dates with under 60 days of usage before them are left out.
+- **A comparison is empty** when the data doesn't reach back far enough. It is never estimated.
+- **Health** is a points score from usage, payments and support tickets, apart from leaving risk. `services/health.py` has the rules.
+- **Customers saved** counts only campaigns with measured results and a holdout group.
+- **AI insights** may only use figures the API gave Gemini. Each one is checked, and a rule-based text takes the place of one that fails.
+
 ## Importing a company's data
 
 The Import data page sends a file twice: once to check it and once to save it, with the same column choices. Nothing is kept in between. `app/services/csv_files.py` reads and checks the file, and `app/services/imports.py` saves it.
 
 | File | Required columns | Optional columns |
 | --- | --- | --- |
-| Customers | ID, name, monthly amount, joined date | Left date, plan, email, company, city, billing cycle, seats |
+| Customers | ID, name, monthly amount, joined date | Left date, plan, email, company, city, industry, billing cycle, seats |
 | Usage | Customer ID or email, date | Sessions |
 | Payments | Customer ID or email, date, amount | Status, paid or failed |
 | Support tickets | Customer ID or email, date | |

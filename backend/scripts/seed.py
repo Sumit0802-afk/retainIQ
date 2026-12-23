@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.bulk import copy, reserve_ids
 from app.db.session import engine
-from app.models import AuditLog, Campaign, Customer, ModelRun, Organization, User
+from app.models import AuditLog, Campaign, Customer, DashboardInsight, ModelRun, Organization, User
 from app.models.enums import UserRole
 from app.services.customer_features import build_customer_features
 
@@ -103,9 +103,10 @@ def make_batch(session: Session, rng: random.Random, organization_id: int, first
 
         status = "cancelled" if cancelled else "past_due" if still_owing else "active"
         person = f"{rng.choice(FIRST)} {rng.choice(LAST)}"
-        company = f"{rng.choice(COMPANY_A)} {rng.choice(COMPANY_B)}"
+        first_word, industry = rng.choice(COMPANY_A), rng.choice(COMPANY_B)
+        company = f"{first_word} {industry}"
         email = f"{person.lower().replace(' ', '.')}.{number}@{company.lower().replace(' ', '')}.example"
-        customers.append((customer_id, organization_id, f"CUST{number:07d}", person, company, email, rng.choice(CITIES), status, signup, cancelled, True))
+        customers.append((customer_id, organization_id, f"CUST{number:07d}", person, company, email, rng.choice(CITIES), industry, status, signup, cancelled, True))
         subscriptions.append((subscription_id, customer_id, plan, cycle, seats, mrr, signup, cancelled))
 
         # Usage falls away in the eight weeks before someone cancels. That is the pattern a churn model can learn.
@@ -126,7 +127,7 @@ def make_batch(session: Session, rng: random.Random, organization_id: int, first
         invoices.append((invoice_id, *bill[:-1]))
         payments.extend((invoice_id, bill[2], status, "card", reason, when) for when, status, reason in bill[-1])
 
-    copy(session, "customers", "id, organization_id, code, name, company, email, city, status, signup_date, cancelled_date, is_synthetic", customers)
+    copy(session, "customers", "id, organization_id, code, name, company, email, city, industry, status, signup_date, cancelled_date, is_synthetic", customers)
     copy(session, "subscriptions", "id, customer_id, plan, billing_cycle, seats, mrr, start_date, end_date", subscriptions)
     copy(session, "invoices", "id, customer_id, subscription_id, amount, status, period_start, period_end, issued_date, paid_at", invoices)
     copy(session, "payments", "invoice_id, amount, status, method, failure_reason, attempted_at", payments)
@@ -140,7 +141,7 @@ def seed(session: Session, customers: int, seed_value: int, today: date, reset: 
     if existing:
         # The company and its users stay, so nobody loses their login.
         organization = existing
-        for table in (Campaign, ModelRun, AuditLog, Customer):
+        for table in (Campaign, DashboardInsight, ModelRun, AuditLog, Customer):
             session.execute(delete(table).where(table.organization_id == organization.id))
     else:
         organization = Organization(name="RetainIQ Demo Workspace", slug=DEMO_SLUG, website="https://retainiq.example", industry="Software", company_size="11 to 50")

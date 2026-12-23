@@ -31,10 +31,12 @@ interface DataTableProps<T, K extends string> {
   initialSort?: SortState<K>;
   /** Tighter rows, and the table layout starts at a narrower width. */
   dense?: boolean;
+  /** Extra classes for one row, for example to highlight it. */
+  rowClassName?: (row: T) => string | false;
 }
 
 /** A table on wide containers, and a list of labelled cards on narrow ones. */
-export function DataTable<T, K extends string = string>({ caption, columns, rows, rowKey, empty, sort: controlled, onSortChange, initialSort, dense }: DataTableProps<T, K>) {
+export function DataTable<T, K extends string = string>({ caption, columns, rows, rowKey, empty, sort: controlled, onSortChange, initialSort, dense, rowClassName }: DataTableProps<T, K>) {
   const [local, setLocal] = useState(initialSort);
   const sort = controlled ?? local;
   const sortBy = !controlled && sort ? columns.find((c) => c.key === sort.key)?.sortValue : undefined;
@@ -60,7 +62,7 @@ export function DataTable<T, K extends string = string>({ caption, columns, rows
 
   return (
     <div className="@container">
-      <div className={cn("scroll-slim hidden overflow-x-auto", dense ? "@sm:block" : "@xl:block")}>
+      <div className={cn("scroll-slim relative hidden overflow-x-auto", dense ? "@sm:block" : "@xl:block")}>
         <table className="w-full text-left">
           <caption className="sr-only">{caption}</caption>
           <thead>
@@ -83,7 +85,7 @@ export function DataTable<T, K extends string = string>({ caption, columns, rows
           </thead>
           <tbody>
             {sorted.map((row) => (
-              <tr key={rowKey(row)} className="border-b transition-colors last:border-0 hover:bg-raised/35">
+              <tr key={rowKey(row)} className={cn("border-b transition-colors last:border-0 hover:bg-raised/35", rowClassName?.(row))}>
                 {columns.map((column) => (
                   <td key={column.key} className={cn("px-3 first:pl-5 last:pr-5", dense ? "py-2" : "py-3", (column.numeric || column.mobile === "action") && "text-right", column.numeric && "tabular", column.className)}>{column.cell(row)}</td>
                 ))}
@@ -94,7 +96,7 @@ export function DataTable<T, K extends string = string>({ caption, columns, rows
       </div>
       <ul className={cn("divide-y", dense ? "@sm:hidden" : "@xl:hidden")}>
         {sorted.map((row) => (
-          <li key={rowKey(row)} className="px-5 py-3.5">
+          <li key={rowKey(row)} className={cn("px-5 py-3.5", rowClassName?.(row))}>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">{title.cell(row)}</div>
               {action && <div className="shrink-0">{action.cell(row)}</div>}

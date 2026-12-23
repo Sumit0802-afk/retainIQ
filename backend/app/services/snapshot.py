@@ -47,6 +47,11 @@ class CustomerRecord:
     predicted_ltv: float
     ltv: float
     weekly_usage: list[int]
+    industry: str
+    # Health and history are worked out from these, on the same days as the scores.
+    sessions30d: int
+    sessions_previous30d: int
+    ever_active: bool
     signup: int = field(repr=False)
     cancelled: float = field(repr=False)
 
@@ -59,6 +64,8 @@ class Snapshot:
     # Where the scores came from, for example "Rule-based baseline" or "churn-0.1.0".
     churn_source: str
     ltv_source: str
+    # False when the company has never added usage data, so silence says nothing about a customer.
+    has_usage: bool = True
 
     @property
     def today(self) -> int:
@@ -74,7 +81,8 @@ class Snapshot:
 
 # Signals are measured just before `ref`: the snapshot date, or the day a customer cancelled.
 _CUSTOMERS = text("""
-SELECT c.id, c.code, c.name, COALESCE(c.company, '') AS company, c.email, COALESCE(c.city, '') AS city, c.status,
+SELECT c.id, c.code, c.name, COALESCE(c.company, '') AS company, c.email, COALESCE(c.city, '') AS city,
+    COALESCE(c.industry, '') AS industry, c.status,
     c.signup_date, c.cancelled_date, s.plan, s.billing_cycle, s.seats, s.mrr,
     COALESCE(u.recent, 0) AS recent, COALESCE(u.previous, 0) AS previous, COALESCE(u.tickets, 0) AS tickets,
     (r.day - (l.last_seen AT TIME ZONE 'UTC')::date) AS last_active_days, (r.day - c.signup_date) AS tenure_days,
@@ -193,6 +201,7 @@ def build_snapshot(session: Session, organization_id: int) -> Snapshot:
             payment_failures90d=signals.payment_failures_90d, support_tickets90d=signals.support_tickets_90d,
             churn_probability=probability, risk_band=band_for(probability), risk_drivers=drivers,
             revenue_to_date=revenue, predicted_ltv=predicted, ltv=revenue + predicted, weekly_usage=list(row["weekly"]),
+            industry=row["industry"], sessions30d=row["recent"], sessions_previous30d=row["previous"], ever_active=row["last_active_days"] is not None,
             signup=row["signup_date"].toordinal(), cancelled=cancelled.toordinal() if cancelled else float("inf"),
         ))
 
@@ -200,6 +209,7 @@ def build_snapshot(session: Session, organization_id: int) -> Snapshot:
         organization_id=organization_id, as_of=as_of, customers=records,
         churn_source=churn_run.version if churn_predictions else BASELINE_NAME,
         ltv_source=ltv_run.version if ltv_predictions else BASELINE_NAME,
+        has_usage=has_usage,
     )
 
 
@@ -256,6 +266,12 @@ def forget_snapshot(organization_id: int) -> None:
     with _lock:
         _versions[organization_id] += 1
         _cache.pop(organization_id, None)
+
+
+def data_version(organization_id: int) -> int:
+    """Changes whenever a company's data or scores change."""
+    with _lock:
+        return _versions[organization_id]
 
 
 def clear_snapshots() -> None:

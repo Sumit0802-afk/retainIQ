@@ -5,6 +5,7 @@ show the same kinds of numbers in sample mode and with the API.
 """
 
 from bisect import bisect_right
+from collections import OrderedDict
 from collections.abc import Callable
 from itertools import accumulate
 from datetime import date
@@ -101,6 +102,8 @@ class Metrics:
         self.at_risk = [c for c in self.current if c.churn_probability >= AT_RISK]
         self._memo: dict[tuple, object] = {}
         self._indexes: dict[str | None, _Index] = {}
+        # The same customers narrowed down by the dashboard's filters. Goes away together with the snapshot.
+        self.views: OrderedDict[tuple, object] = OrderedDict()
 
     def index(self, plan: str | None = None) -> "_Index":
         if plan not in self._indexes:

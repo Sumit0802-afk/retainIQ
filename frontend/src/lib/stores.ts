@@ -8,6 +8,8 @@ export const notificationSettingsStore = createPersistentStore<NotificationSetti
 }, { perUser: true });
 
 export const readNotificationsStore = createPersistentStore<string[]>("read-notifications", [], { perUser: true });
+/** The assistant beside the dashboard, on wide screens. */
+export const dashboardAssistantStore = createPersistentStore<{ open: boolean }>("dashboard-assistant", { open: true });
 export const sidebarStore = createPersistentStore<{ collapsed: boolean }>("sidebar", { collapsed: false });
 
 export const chatStore = createPersistentStore<{ activeId: string | null; conversations: Conversation[] }>("chat", {

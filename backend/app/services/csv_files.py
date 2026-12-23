@@ -46,6 +46,7 @@ FIELDS: dict[str, list[Field]] = {
         Field("email", "Email", "", False, ("email", "emailaddress", "customeremail", "mail", "emailid")),
         Field("company", "Company", "", False, ("company", "companyname", "organization", "organisation", "business", "businessname")),
         Field("city", "City", "", False, ("city", "location", "town")),
+        Field("industry", "Industry", "The customer's line of business, such as Retail", False, ("industry", "sector", "vertical", "industrytype", "businesstype")),
         Field("billing_cycle", "Billing cycle", "Monthly or yearly", False, ("billingcycle", "billing", "billingperiod", "cycle", "interval", "billinginterval")),
         Field("seats", "Seats", "Number of users on the account", False, ("seats", "seatcount", "licenses", "licences", "users", "usercount", "quantity")),
     ],
@@ -339,7 +340,7 @@ def _customer(row: _Row, month_first: bool, known: Known, plans: dict[str, str],
         left = known.left.get(code)
     if joined and left and left < joined:
         row.problem("left" if "left" in row.places else "joined", "The leaving date is before the joining date")
-    for key, limit in (("email", 255), ("company", 120), ("city", 80)):
+    for key, limit in (("email", 255), ("company", 120), ("city", 80), ("industry", 80)):
         if key in row.places:
             result[key] = row.optional(key, limit)
     if "seats" in row.places:

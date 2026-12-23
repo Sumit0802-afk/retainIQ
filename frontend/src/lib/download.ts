@@ -23,6 +23,9 @@ export function toCsv(columns: { key: string; label: string }[], rows: Record<st
   return `﻿${lines.map((line) => line.join(",")).join("\r\n")}`;
 }
 
+export const downloadCsv = (name: string, columns: { key: string; label: string }[], rows: Record<string, string | number>[]) =>
+  save(`retainiq-${name}.csv`, "text/csv;charset=utf-8", toCsv(columns, rows));
+
 export function downloadReport(report: Report, format: "csv" | "json", keys: string[]) {
   const columns = report.columns.filter((c) => keys.includes(c.key));
   const name = `retainiq-${isMock ? "sample-" : ""}${report.id}-report.${format}`;

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.bulk import copy, reserve_ids
-from app.models import Campaign, ChurnPrediction, Customer, CustomerFeature, Invoice, LtvPrediction, ModelRun, Organization, Payment, Subscription, UsageEvent, User
+from app.models import Campaign, ChurnPrediction, Customer, CustomerFeature, DashboardInsight, Invoice, LtvPrediction, ModelRun, Organization, Payment, Subscription, UsageEvent, User
 from app.services.campaigns import log
 from app.services.csv_files import FIELDS, PLANS, FileError, Known, Table, check_rows, date_values, parse_date, read_table, reads_month_first, suggest_mapping, suggest_plan
 from app.services.customer_features import build_customer_features
@@ -132,8 +132,8 @@ def _save_customers(session: Session, organization_id: int, rows: list[dict], kn
 
     if new:
         ids = reserve_ids(session, "customers", len(new))
-        copy(session, "customers", "id, organization_id, code, name, company, email, city, status, signup_date, cancelled_date, is_synthetic", [
-            (id_, organization_id, r["code"], r["name"], r.get("company") or None, r.get("email", ""), r.get("city") or None, status(r),
+        copy(session, "customers", "id, organization_id, code, name, company, email, city, industry, status, signup_date, cancelled_date, is_synthetic", [
+            (id_, organization_id, r["code"], r["name"], r.get("company") or None, r.get("email", ""), r.get("city") or None, r.get("industry") or None, status(r),
              r["signup_date"], left(r), _is_invented(r.get("email", "")))
             for id_, r in zip(ids, new)
         ])
@@ -143,7 +143,7 @@ def _save_customers(session: Session, organization_id: int, rows: list[dict], kn
 
     if changed:
         # Columns that aren't in the file keep their saved values. Every row of a file has the same columns.
-        customer_keys = [key for key in ("name", "company", "email", "city", "signup_date") if key in changed[0]]
+        customer_keys = [key for key in ("name", "company", "email", "city", "industry", "signup_date") if key in changed[0]]
         plan_keys = [key for key in ("plan", "billing_cycle", "seats", "mrr") if key in changed[0]]
         ids = {r["code"]: known.customer_ids[r["code"]] for r in changed}
         customers = Customer.__table__
@@ -151,7 +151,7 @@ def _save_customers(session: Session, organization_id: int, rows: list[dict], kn
         session.execute(
             update(customers).where(customers.c.id == bindparam("b_id"))
             .values({**{key: bindparam(f"b_{key}") for key in customer_keys}, "status": bindparam("b_status"), "cancelled_date": bindparam("b_left"), "updated_at": func.now()}),
-            [{"b_id": ids[r["code"]], "b_status": status(r), "b_left": left(r), **{f"b_{k}": (r[k] or None) if k in ("company", "city") else r[k] for k in customer_keys}} for r in changed],
+            [{"b_id": ids[r["code"]], "b_status": status(r), "b_left": left(r), **{f"b_{k}": (r[k] or None) if k in ("company", "city", "industry") else r[k] for k in customer_keys}} for r in changed],
         )
         # Imported customers have a single subscription, from the day they joined.
         session.execute(
@@ -337,7 +337,7 @@ def delete_everything(session: Session, organization: Organization, user: User) 
     runs = select(ModelRun.id).where(ModelRun.organization_id == organization.id)
     for table in (ChurnPrediction, LtvPrediction):
         session.execute(delete(table).where(table.model_run_id.in_(runs)))
-    for table in (Campaign, ModelRun, Customer):
+    for table in (Campaign, DashboardInsight, ModelRun, Customer):
         session.execute(delete(table).where(table.organization_id == organization.id))
     log(session, organization.id, user, "data.deleted", "customers", None, {"customers": count})
     return paths

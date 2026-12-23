@@ -28,6 +28,7 @@ class Customer(IdMixin, TimestampMixin, Base):
     company: Mapped[str | None] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(255))
     city: Mapped[str | None] = mapped_column(String(80))
+    industry: Mapped[str | None] = mapped_column(String(80))
     status: Mapped[CustomerStatus] = mapped_column(
         choice(CustomerStatus, "status"), server_default=CustomerStatus.ACTIVE.value
     )
