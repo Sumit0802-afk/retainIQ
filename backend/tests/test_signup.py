@@ -6,6 +6,7 @@ import time
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
+import httpx
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import func, select, text, update
@@ -337,6 +338,42 @@ def test_email_uses_the_login_and_the_sender_separately(monkeypatch):
     monkeypatch.setattr(settings, "app_env", "production")
     with pytest.raises(mailer.DeliveryError, match="Try again in a minute"):
         mailer.send_email("neha@shop.example", "Hello", "Hi")
+
+
+def test_brevo_key_sends_over_https_and_never_shows_the_key(monkeypatch, caplog):
+    sent = []
+    answer = {"status_code": 201, "json": {"messageId": "1"}}
+
+    def post_to_brevo(url, **options):
+        sent.append((url, options))
+        return httpx.Response(**answer)
+
+    monkeypatch.setattr(httpx, "post", post_to_brevo)
+    monkeypatch.setattr(smtplib, "SMTP", lambda *_, **__: pytest.fail("SMTP was used"))
+    for name, value in {"smtp_host": "smtp-relay.brevo.com", "brevo_api_key": SecretStr("xkeysib-secret\n"), "mail_from": "me@shop.example"}.items():
+        monkeypatch.setattr(settings, name, value)
+    assert mailer.email_delivery() == "email"
+    mailer.send_email("neha@shop.example", "Hello", "Your code is 123456")
+    url, options = sent[0]
+    assert url == "https://api.brevo.com/v3/smtp/email" and options["headers"]["api-key"] == "xkeysib-secret"
+    assert options["json"]["sender"] == {"name": "RetainIQ", "email": "me@shop.example"} and options["json"]["to"] == [{"email": "neha@shop.example"}]
+    assert "123456" in options["json"]["textContent"] and ">123456<" in options["json"]["htmlContent"]
+
+    for status, message, advice in [
+        (401, "Key not found", "BREVO_API_KEY is wrong"), (401, "unrecognised IP address 1.2.3.4", "Authorized IPs"),
+        (400, "Sender is not valid", "Verify that address"), (403, "Your SMTP account is not yet activated", "not activated"), (402, "Not enough credits", "300 emails"),
+    ]:
+        answer = {"status_code": status, "json": {"message": message}}
+        with pytest.raises(mailer.DeliveryError, match=advice):
+            mailer.send_email("neha@shop.example", "Hello", "Hi")
+    monkeypatch.setattr(settings, "brevo_api_key", SecretStr("xkeysib-\nsecret"))
+    with pytest.raises(mailer.DeliveryError, match="isn't allowed"):
+        mailer.send_email("neha@shop.example", "Hello", "Hi")
+    monkeypatch.setattr(httpx, "post", lambda *_, **__: (_ for _ in ()).throw(httpx.ConnectTimeout("timed out")))
+    monkeypatch.setattr(settings, "brevo_api_key", SecretStr("xkeysib-secret"))
+    with pytest.raises(mailer.DeliveryError, match="Brevo didn't answer"):
+        mailer.send_email("neha@shop.example", "Hello", "Hi")
+    assert "secret" not in caplog.text
 
 
 def test_new_email_settings_apply_without_a_restart(monkeypatch, tmp_path):

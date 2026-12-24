@@ -86,7 +86,7 @@ The login pages show only what is set up. Put the keys in `backend/.env`, never 
 
 | Service | Settings | Without it |
 | --- | --- | --- |
-| Email | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Codes appear in the API's window. In production, signup and recovery are refused |
+| Email | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`. Or `BREVO_API_KEY` and `MAIL_FROM`, where the host blocks email ports | Codes appear in the API's window. In production, signup and recovery are refused |
 | Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No Google button |
 | GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | No GitHub button |
 | Text messages (Twilio) | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Mobile numbers are saved but not confirmed |

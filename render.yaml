@@ -21,19 +21,13 @@ services:
       # The free plan has 512 MB of memory. This stops Python from holding on to more than it needs.
       - key: MALLOC_ARENA_MAX
         value: 2
-      # Render's free plan blocks the usual email ports, 587 and 465. Brevo also answers on 2525.
-      - key: SMTP_HOST
-        value: smtp-relay.brevo.com
-      - key: SMTP_PORT
-        value: 2525
       # Render asks for these when it creates the service. Never write them here.
       - key: DATABASE_URL
         sync: false
       - key: WEBSITE_URL
         sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASSWORD
+      # Emails go through Brevo's web address, because Render's free plan blocks email ports.
+      - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM
         sync: false

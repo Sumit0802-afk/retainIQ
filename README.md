@@ -334,6 +334,7 @@ GEMINI_API_KEY=
 
 # email for sign-in codes: required when hosted
 SMTP_HOST=  SMTP_PORT=587  SMTP_USER=  SMTP_PASSWORD=  MAIL_FROM=
+BREVO_API_KEY=                 # instead of SMTP, for hosts that block email ports
 
 # optional
 GOOGLE_CLIENT_ID=  GOOGLE_CLIENT_SECRET=                    # Continue with Google
@@ -396,7 +397,7 @@ frontend:
 backend:
   host: Render                 # reads render.yaml
   rootDirectory: backend
-  env: [DATABASE_URL, WEBSITE_URL, SMTP_USER, SMTP_PASSWORD, MAIL_FROM, GEMINI_API_KEY]
+  env: [DATABASE_URL, WEBSITE_URL, BREVO_API_KEY, MAIL_FROM, GEMINI_API_KEY]
 
 database:
   host: Neon                   # tables are created when the API starts
@@ -404,7 +405,7 @@ database:
 limitsOnFreeTiers:
   - the API sleeps after 15 minutes without visitors, and needs about a minute to wake
   - 512 MB of memory for the API and the models
-  - Render blocks the usual email ports, so codes go through Brevo on port 2525
+  - Render blocks the usual email ports, so codes go through Brevo's web API
 ```
 
 Free hosting, step by step: [docs/deploy.md](docs/deploy.md). One AWS server with a single command: [docs/deploy-aws.md](docs/deploy-aws.md).

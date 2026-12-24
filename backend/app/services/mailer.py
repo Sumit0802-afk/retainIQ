@@ -20,6 +20,8 @@ FREE_MAIL = {
     "icloud.com": ("me.com",),
 }
 
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
+
 logger = logging.getLogger("uvicorn.error")
 
 
@@ -27,10 +29,18 @@ class DeliveryError(Exception):
     """The message couldn't be sent. The text is safe to show."""
 
 
+class BrevoError(Exception):
+    """Brevo answered, but refused the email."""
+
+    def __init__(self, status: int, answer: str) -> None:
+        super().__init__(f"Brevo answered {status}: {answer}")
+        self.status, self.answer = status, answer.lower()
+
+
 def email_delivery() -> str:
     """"email", "console" on a developer's computer, or "off" in production without an email account."""
     refresh_settings()
-    if settings.smtp_host:
+    if settings.brevo_api_key.get_secret_value() or settings.smtp_host:
         return "email"
     return "off" if settings.app_env == "production" else "console"
 
@@ -41,6 +51,20 @@ def sms_ready() -> bool:
 
 def reason(error: BaseException | None) -> str:
     """What to do about it, in one or two sentences."""
+    if isinstance(error, BrevoError):
+        if "activated" in error.answer:
+            return "Brevo has not activated sending for your account yet. Ask its support to activate it."
+        if "ip address" in error.answer:
+            return "Brevo blocked this server's internet address. In Brevo, open Settings > Security > Authorized IPs and deactivate blocking for API keys."
+        if error.status == 401:
+            return "BREVO_API_KEY is wrong. Create an API key in Brevo and copy it again. It starts with xkeysib-. An SMTP key does not work here."
+        if "sender" in error.answer:
+            return "Brevo refused MAIL_FROM. Verify that address as a sender first."
+        if error.status == 402 or "credit" in error.answer:
+            return "Brevo's email limit is used up. The free plan sends 300 emails a day."
+        return "Brevo refused the email. Its answer says why."
+    if isinstance(error, httpx.HTTPError):
+        return "Brevo didn't answer. Check the internet connection and https://status.brevo.com, then try again."
     if isinstance(error, smtplib.SMTPResponseException):
         text = str(error.smtp_error).lower()
         if "not yet activated" in text or "not activated" in text:
@@ -62,7 +86,7 @@ def reason(error: BaseException | None) -> str:
     if isinstance(error, (TimeoutError, ConnectionError, smtplib.SMTPServerDisconnected)):
         return "The mail server didn't answer. Your network or firewall may block this port. Try SMTP_PORT=2525 with Brevo, or a mobile hotspot."
     if isinstance(error, ValueError):
-        return "One of the values has a character that isn't allowed. Type SMTP_USER and MAIL_FROM again, and copy the key again."
+        return "One of the values has a character that isn't allowed. Type MAIL_FROM and the login again, and copy the key again."
     return "The RetainIQ API window shows the full reason."
 
 
@@ -71,12 +95,51 @@ def spam_risk() -> str | None:
     address = parseaddr(settings.mail_from or settings.smtp_user)[1].lower()
     domain = address.partition("@")[2]
     own_servers = FREE_MAIL.get(domain)
-    if own_servers and not settings.smtp_host.lower().endswith(own_servers):
+    through = "Brevo" if settings.brevo_api_key.get_secret_value() else settings.smtp_host
+    if own_servers and not through.lower().endswith(own_servers):
         return (
-            f"MAIL_FROM is a {domain} address, but the email is sent through {settings.smtp_host}. Only {domain}'s own server can prove that it sent such an email, "
+            f"MAIL_FROM is a {domain} address, but the email is sent through {through}. Only {domain}'s own server can prove that it sent such an email, "
             "so inboxes often put it in Spam. Send through that address's own server, or use an address on a domain you own and have verified with the provider."
         )
     return None
+
+
+def send_with_brevo(to: str, subject: str, body: str) -> None:
+    key = settings.brevo_api_key.get_secret_value().strip()
+    name, address = parseaddr(settings.mail_from)
+    # Checked here, because the library's own error would show the key in the log.
+    if not (key.isascii() and key.isprintable()):
+        raise ValueError("BREVO_API_KEY has a character that isn't allowed")
+    if "@" not in address:
+        raise ValueError("MAIL_FROM must be the sender address you verified in Brevo")
+    response = httpx.post(BREVO_URL, headers={"api-key": key, "accept": "application/json"}, timeout=15, json={
+        "sender": {"name": name or settings.app_name, "email": address}, "to": [{"email": to}], "subject": subject,
+        "textContent": body, "htmlContent": to_html(subject, body), "headers": {"Auto-Submitted": "auto-generated"},
+    })
+    if not response.is_success:
+        raise BrevoError(response.status_code, response.text[:300])
+
+
+def send_with_smtp(to: str, subject: str, body: str) -> None:
+    name, address = parseaddr(settings.mail_from or settings.smtp_user)
+    message = EmailMessage()
+    message["From"], message["To"], message["Subject"] = formataddr((name or settings.app_name, address)), to, subject
+    # The provider adds the Message-ID. One made here would claim to come from gmail.com, which looks forged.
+    message["Date"], message["Auto-Submitted"] = formatdate(localtime=True), "auto-generated"
+    message.set_content(body)
+    # Mail apps that can't show the designed version use the plain text above.
+    message.add_alternative(to_html(subject, body), subtype="html")
+    secure = ssl.create_default_context()
+    if settings.smtp_port == 465:
+        server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=15, context=secure)
+    else:
+        server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15)
+    with server:
+        if settings.smtp_port != 465:
+            server.starttls(context=secure)
+        if settings.smtp_user:
+            server.login(settings.smtp_user, settings.smtp_password.get_secret_value())
+        server.send_message(message)
 
 
 def send_email(to: str, subject: str, body: str) -> None:
@@ -87,28 +150,13 @@ def send_email(to: str, subject: str, body: str) -> None:
         logger.warning("Email is not set up, so this message is shown here instead.\n\n    To: %s\n    %s\n\n    %s\n", to, subject, body.replace("\n", "\n    "))
         return
     try:
-        name, address = parseaddr(settings.mail_from or settings.smtp_user)
-        message = EmailMessage()
-        message["From"], message["To"], message["Subject"] = formataddr((name or settings.app_name, address)), to, subject
-        # The provider adds the Message-ID. One made here would claim to come from gmail.com, which looks forged.
-        message["Date"], message["Auto-Submitted"] = formatdate(localtime=True), "auto-generated"
-        message.set_content(body)
-        # Mail apps that can't show the designed version use the plain text above.
-        message.add_alternative(to_html(subject, body), subtype="html")
-        secure = ssl.create_default_context()
-        if settings.smtp_port == 465:
-            server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=15, context=secure)
+        if settings.brevo_api_key.get_secret_value():
+            send_with_brevo(to, subject, body)
         else:
-            server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15)
-        with server:
-            if settings.smtp_port != 465:
-                server.starttls(context=secure)
-            if settings.smtp_user:
-                server.login(settings.smtp_user, settings.smtp_password.get_secret_value())
-            server.send_message(message)
+            send_with_smtp(to, subject, body)
     # ValueError covers a password or address with characters that email doesn't allow.
-    except (OSError, smtplib.SMTPException, ValueError) as error:
-        logger.error("Couldn't send an email: %s. To check the settings, run: python -m scripts.test_email", error)
+    except (OSError, smtplib.SMTPException, httpx.HTTPError, BrevoError, ValueError) as error:
+        logger.error("Couldn't send an email: %s. %s To check the settings, run: python -m scripts.test_email", error, reason(error))
         why = "Try again in a minute." if settings.app_env == "production" else reason(error)
         raise DeliveryError(f"The email couldn't be sent. {why}") from error
 

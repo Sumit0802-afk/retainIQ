@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: SecretStr = SecretStr("")
     mail_from: str = ""
+    # Sends through Brevo's web address instead of SMTP. For hosts that block email ports, such as Render's free plan.
+    brevo_api_key: SecretStr = SecretStr("")
 
     # Asks for an emailed code after a correct password. Accounts with an authenticator app use that instead.
     login_email_code: bool = True

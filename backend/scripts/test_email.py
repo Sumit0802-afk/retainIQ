@@ -16,7 +16,7 @@ from app.db.session import SessionLocal
 from app.models import User
 from app.services.mailer import DeliveryError, email_delivery, reason, send_email, spam_risk
 
-NAMES = ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM")
+NAMES = ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "MAIL_FROM", "BREVO_API_KEY")
 
 
 def hide(value: str) -> str:
@@ -41,6 +41,13 @@ def setting_problems() -> list[str]:
     password = settings.smtp_password.get_secret_value()
     # Windows, or a VS Code terminal, can hold an old value that wins over .env.
     problems = [f"{name} is also set in this window, and that value wins over .env. Open a new PowerShell window outside VS Code." for name in NAMES if name in os.environ]
+    key = settings.brevo_api_key.get_secret_value().strip()
+    if key:
+        if not key.startswith("xkeysib-"):
+            problems.append("BREVO_API_KEY is not an API key. A Brevo API key starts with xkeysib-.")
+        if "@" not in settings.mail_from:
+            problems.append("MAIL_FROM must be the sender address you verified in Brevo.")
+        return problems
     if not settings.smtp_host:
         problems.append("SMTP_HOST is empty, so no email is sent. Codes appear in the RetainIQ API window instead.")
     if not settings.smtp_user or not password:
@@ -49,7 +56,7 @@ def setting_problems() -> list[str]:
         problems.append("MAIL_FROM must be an email address.")
     if "brevo" in settings.smtp_host:
         if password.startswith("xkeysib-"):
-            problems.append("SMTP_PASSWORD holds a Brevo API key. Use an SMTP key instead. It starts with xsmtpsib-.")
+            problems.append("SMTP_PASSWORD holds a Brevo API key. Move it to BREVO_API_KEY, or use an SMTP key, which starts with xsmtpsib-.")
         if not settings.mail_from:
             problems.append("MAIL_FROM is empty. Set it to the sender address you verified in Brevo.")
     return problems
@@ -72,6 +79,8 @@ def main() -> None:
     to = parser.parse_args().to
 
     print("Settings in use")
+    if settings.brevo_api_key.get_secret_value():
+        print("  BREVO_API_KEY  set, so emails go through Brevo's web address and the SMTP values are not used")
     print(f"  SMTP_HOST      {settings.smtp_host or '(empty)'}\n  SMTP_PORT      {settings.smtp_port}\n  SMTP_USER      {hide(settings.smtp_user)}")
     print(f"  SMTP_PASSWORD  {'set, ' + str(len(settings.smtp_password.get_secret_value())) + ' characters' if settings.smtp_password.get_secret_value() else '(empty)'}\n  MAIL_FROM      {hide(settings.mail_from)}\n")
 
