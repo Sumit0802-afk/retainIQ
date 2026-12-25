@@ -1,6 +1,8 @@
 """Sends emails and text messages. Both need an account with a provider, set in .env."""
 
 import logging
+import os
+import re
 import smtplib
 import socket
 import ssl
@@ -104,7 +106,8 @@ def spam_risk() -> str | None:
     return None
 
 
-def send_with_brevo(to: str, subject: str, body: str) -> None:
+def send_with_brevo(to: str, subject: str, body: str, *, test: bool = False) -> None:
+    """Brevo checks the key and the format of a test, but never delivers it."""
     key = settings.brevo_api_key.get_secret_value().strip()
     name, address = parseaddr(settings.mail_from)
     # Checked here, because the library's own error would show the key in the log.
@@ -114,10 +117,35 @@ def send_with_brevo(to: str, subject: str, body: str) -> None:
         raise ValueError("MAIL_FROM must be the sender address you verified in Brevo")
     response = httpx.post(BREVO_URL, headers={"api-key": key, "accept": "application/json"}, timeout=15, json={
         "sender": {"name": name or settings.app_name, "email": address}, "to": [{"email": to}], "subject": subject,
-        "textContent": body, "htmlContent": to_html(subject, body), "headers": {"Auto-Submitted": "auto-generated"},
+        "textContent": body, "htmlContent": to_html(subject, body), "headers": {"Auto-Submitted": "auto-generated", **({"X-Sib-Sandbox": "drop"} if test else {})},
     })
     if not response.is_success:
         raise BrevoError(response.status_code, response.text[:300])
+
+
+def check_email() -> dict[str, str]:
+    """Whether codes can be sent, and what to fix if not. Anyone can read the answer, so it never holds a key or an address."""
+    delivery = email_delivery()
+    if settings.brevo_api_key.get_secret_value():
+        try:
+            send_with_brevo(parseaddr(settings.mail_from)[1], "RetainIQ email check", "This is a test.", test=True)
+        except BrevoError as error:
+            return {"status": "failed", "through": "Brevo API", "problem": f"{reason(error)} (Brevo answered {error.status}.)"}
+        except ValueError as error:
+            return {"status": "failed", "through": "Brevo API", "problem": f"{error}."}
+        except httpx.HTTPError as error:
+            return {"status": "failed", "through": "Brevo API", "problem": reason(error)}
+        return {"status": "accepted", "through": "Brevo API", "problem": ""}
+    problem = "" if settings.smtp_host else "No email account is set up."
+    if settings.app_env == "production":
+        similar = sorted(name for name in os.environ if "brevo" in name.lower() and re.fullmatch(r"[A-Za-z_ ]{1,30}", name))
+        if settings.smtp_password.get_secret_value().strip().startswith("xkeysib-"):
+            problem = "The Brevo API key is in SMTP_PASSWORD. Move it to BREVO_API_KEY."
+        elif similar:
+            problem = f"BREVO_API_KEY is empty or missing. These similar names are set: {', '.join(similar)}."
+        else:
+            problem = "BREVO_API_KEY is not set, so emails go through SMTP. Many free hosts block that."
+    return {"status": "not checked" if delivery == "email" else delivery, "through": f"SMTP port {settings.smtp_port}" if settings.smtp_host else "nothing", "problem": problem}
 
 
 def send_with_smtp(to: str, subject: str, body: str) -> None:

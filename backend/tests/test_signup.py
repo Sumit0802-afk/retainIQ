@@ -376,6 +376,29 @@ def test_brevo_key_sends_over_https_and_never_shows_the_key(monkeypatch, caplog)
     assert "secret" not in caplog.text
 
 
+def test_email_check_names_the_problem_and_hides_the_key(api, monkeypatch):  # noqa: F811
+    check = lambda: api().get("/api/v1/health/email").json()  # noqa: E731
+    sent = []
+    answer = [201, "{}"]
+
+    def post_to_brevo(url, **options):
+        sent.append(options["json"])
+        return httpx.Response(answer[0], text=answer[1])
+
+    monkeypatch.setattr(httpx, "post", post_to_brevo)
+    for name, value in {"app_env": "production", "smtp_host": "smtp-relay.brevo.com", "smtp_port": 2525, "mail_from": "me@shop.example"}.items():
+        monkeypatch.setattr(settings, name, value)
+    monkeypatch.setenv("BREVO_KEY", "xkeysib-secret")
+    assert "BREVO_KEY" in check()["problem"] and not sent
+    monkeypatch.setattr(settings, "smtp_password", SecretStr("xkeysib-secret"))
+    assert "is in SMTP_PASSWORD" in check()["problem"]
+    monkeypatch.setattr(settings, "brevo_api_key", SecretStr("xkeysib-secret"))
+    assert check() == {"status": "accepted", "through": "Brevo API", "problem": ""} and sent[0]["headers"]["X-Sib-Sandbox"] == "drop"
+    answer[:] = [401, '{"message":"Key not found xkeysib-secret"}']
+    found = check()
+    assert found["status"] == "failed" and "BREVO_API_KEY is wrong" in found["problem"] and "secret" not in str(found)
+
+
 def test_new_email_settings_apply_without_a_restart(monkeypatch, tmp_path):
     path = tmp_path / ".env"
     monkeypatch.delenv("SMTP_HOST", raising=False)

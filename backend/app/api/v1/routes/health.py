@@ -1,14 +1,18 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import exists, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, get_metrics
 from app.core.code_version import restart_needed
+from app.core.security import Limiter
 from app.models import Customer
+from app.services import mailer
 from app.services.analytics import Metrics
 
 router = APIRouter(tags=["health"])
+# Each check asks Brevo, so the whole website shares one limit.
+email_checks = Limiter(attempts=20)
 
 
 @router.get("/health")
@@ -24,6 +28,15 @@ def database_check(db: Session = Depends(get_db)):
     except OperationalError:
         return {"status": "unreachable"}
     return {"status": "connected"}
+
+
+@router.get("/health/email")
+def email_check():
+    """Shows why codes don't arrive, for hosts where the log is hard to reach."""
+    if email_checks.is_blocked(("email",)):
+        raise HTTPException(429, "Too many checks. Try again in 15 minutes.")
+    email_checks.record(("email",))
+    return mailer.check_email()
 
 
 @router.get("/meta")

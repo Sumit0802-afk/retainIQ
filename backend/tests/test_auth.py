@@ -16,7 +16,7 @@ from scripts.seed import seed
 from tests.test_api import CAMPAIGN
 
 PASSWORD = "correct horse battery"
-OPEN_PATHS = {"/api/v1/health", "/api/v1/health/database"} | {f"/api/v1/auth/{p}" for p in (
+OPEN_PATHS = {"/api/v1/health", "/api/v1/health/database", "/api/v1/health/email"} | {f"/api/v1/auth/{p}" for p in (
     "options", "username", "signup", "signup/contact", "verify-email", "verify-email/resend", "login", "login/code", "login/code/check", "login/two-factor", "logout",
     "password/forgot", "password/check", "password/reset")}
 
