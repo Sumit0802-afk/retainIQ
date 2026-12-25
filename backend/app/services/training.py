@@ -67,9 +67,10 @@ def _reason(error: Exception) -> str:
 
 def _run(organization_id: int) -> None:
     from app.db.session import SessionLocal
+    from app.db.tenancy import company
 
     try:
-        with SessionLocal() as session, session.begin():
+        with SessionLocal() as session, company(session, organization_id), session.begin():
             results = train(session, organization_id)
         finished = Training("done", results)
     except Exception as error:

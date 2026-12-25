@@ -1,9 +1,11 @@
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# In the example settings for your own computer, so everybody knows it.
+PUBLIC_PASSWORD = "local_dev_password"
 # Always this file, whichever folder the API is started from.
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
@@ -23,6 +25,13 @@ class Settings(BaseSettings):
     # Without "Keep me signed in": the longest session, and how long it may sit unused.
     short_session_hours: int = 12
     idle_minutes: int = 60
+
+    # How often a signed-in browser gets a new token. The old one stops working soon after.
+    session_rotate_minutes: int = 30
+
+    # Encrypts the authenticator app secrets in the database. Any random text of 32 or more characters.
+    # Once set, it must stay the same, or those people can't finish signing in.
+    data_encryption_key: SecretStr = SecretStr("")
 
     # Where the website is, for the links in emails.
     website_url: str = "http://localhost:3000"
@@ -84,6 +93,37 @@ class Settings(BaseSettings):
             self.api_url = self.website_url
         return self
 
+    @model_validator(mode="after")
+    def encrypt_database_traffic(self):
+        """Online, a database on another host must be reached over TLS. A name without a dot is a container on the same server."""
+        address = urlsplit(self.database_url)
+        if self.app_env == "production" and "." in (address.hostname or "") and address.hostname != "127.0.0.1" and "sslmode" not in parse_qs(address.query):
+            self.database_url += ("&" if address.query else "?") + "sslmode=require"
+        return self
+
+    @field_validator("data_encryption_key")
+    @classmethod
+    def long_enough(cls, value: SecretStr) -> SecretStr:
+        if 0 < len(value.get_secret_value()) < 32:
+            raise ValueError("DATA_ENCRYPTION_KEY needs at least 32 characters")
+        return value
+
+    def refuse_unsafe_start(self) -> None:
+        """Stops an online server that still uses the password from this public repository."""
+        if self.app_env == "production" and PUBLIC_PASSWORD in self.database_url:
+            raise RuntimeError("DATABASE_URL still has the example password. Set your own database address before going online.")
+
+    def warnings(self) -> list[str]:
+        """What makes an online server less safe than it could be. Never holds a value."""
+        if self.app_env != "production":
+            return []
+        found = []
+        if not self.website_url.startswith("https://"):
+            found.append("WEBSITE_URL doesn't start with https://. Signing in needs HTTPS.")
+        if not self.data_encryption_key.get_secret_value():
+            found.append("DATA_ENCRYPTION_KEY is not set, so authenticator app secrets are stored unencrypted.")
+        return found
+
     @property
     def is_online(self) -> bool:
         """False while the website only opens on this computer."""
@@ -92,6 +132,9 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         origins = [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+        if self.app_env == "production":
+            # Only secure websites may use an online API, and never one that runs on a visitor's own computer.
+            origins = [origin for origin in origins if origin.startswith("https://") and urlsplit(origin).hostname != "localhost"]
         return origins if self.website_url in origins else [*origins, self.website_url]
 
 

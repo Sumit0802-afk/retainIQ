@@ -8,7 +8,8 @@ services:
       POSTGRES_PASSWORD: local_dev_password
       POSTGRES_DB: retainiq
     ports:
-      - "15432:5432"
+      # Only this computer can connect. Without the address, anyone on the same Wi-Fi could, with the password above.
+      - "127.0.0.1:15432:5432"
     volumes:
       - retainiq_data:/var/lib/postgresql/data
     healthcheck:

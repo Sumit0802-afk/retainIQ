@@ -121,6 +121,24 @@ class LoginEventOut(CamelModel):
     created_at: datetime
 
 
+class AuditEntry(CamelModel):
+    id: int
+    at: datetime
+    action: str
+    # Empty when the person's account no longer exists.
+    person: str | None
+    entity_type: str
+    entity_id: int | None
+    details: dict
+    ip_address: str | None
+    device: str | None
+
+
+class AuditPage(CamelModel):
+    rows: list[AuditEntry]
+    total: int
+
+
 class TwoFactorSetup(CamelModel):
     secret: str
     uri: str

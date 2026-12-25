@@ -21,6 +21,7 @@ from app.core.security import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from app.db.session import engine
 from app.models import Organization, User
 from app.models.enums import UserRole
+from app.services.audit import record
 from app.services.auth import find_user, now, set_password
 
 
@@ -53,6 +54,7 @@ def create_user(session: Session, email: str, password: str, name: str | None, c
             raise SystemExit(f"{email} already belongs to {organization.name}. Use another email for {company}.")
         set_password(session, user, password)
         user.email_verified_at = user.email_verified_at or now()
+        record(session, organization.id, user, "password.set_by_script", "user", user.id)
         return f"New password saved for {email} ({organization.name})."
     organization, is_new = find_or_create_company(session, company)
     first = session.scalar(select(User.id).where(User.organization_id == organization.id).limit(1)) is None
@@ -60,6 +62,7 @@ def create_user(session: Session, email: str, password: str, name: str | None, c
     session.add(user)
     session.flush()
     set_password(session, user, password)
+    record(session, organization.id, user, "account.created_by_script", "user", user.id, {"role": user.role.value})
     return f"{'New company and user' if is_new else 'User'} created: {email}, {organization.name}, {user.role.value}."
 
 

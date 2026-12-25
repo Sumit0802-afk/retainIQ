@@ -33,9 +33,8 @@ def database_check(db: Session = Depends(get_db)):
 @router.get("/health/email")
 def email_check():
     """Shows why codes don't arrive, for hosts where the log is hard to reach."""
-    if email_checks.is_blocked(("email",)):
+    if not email_checks.allow(("email",)):
         raise HTTPException(429, "Too many checks. Try again in 15 minutes.")
-    email_checks.record(("email",))
     return mailer.check_email()
 
 

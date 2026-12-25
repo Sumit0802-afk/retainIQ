@@ -7,9 +7,10 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import AuditLog, Campaign, CampaignAssignment, CampaignOutcome, Customer, User
+from app.models import Campaign, CampaignAssignment, CampaignOutcome, Customer, User
 from app.schemas.campaign import CampaignInput
 from app.services.analytics import Metrics
+from app.services.audit import record as log
 
 
 def _owners(session: Session, campaigns: list[Campaign]) -> dict[int, str]:
@@ -141,11 +142,6 @@ def create_campaign(session: Session, organization_id: int, user: User | None, d
     )
     log(session, organization_id, user, "campaign.created", "campaign", campaign.id, {"name": data.name, "audience": len(members)})
     return campaign
-
-
-def log(session: Session, organization_id: int, user: User | None, action: str, entity_type: str, entity_id: int | None, changes: dict) -> None:
-    session.add(AuditLog(organization_id=organization_id, user_id=user.id if user else None, action=action,
-                         entity_type=entity_type, entity_id=entity_id, changes=changes))
 
 
 def record_offer(session: Session, organization_id: int, user: User | None, customer: Customer, offer: str, message: str) -> None:

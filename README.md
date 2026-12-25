@@ -432,7 +432,7 @@ POST   /api/v1/imports/{kind}        POST   /api/v1/models/train          GET   
 POST   /api/v1/assistant/messages    GET    /api/v1/reports/{id}          GET    /api/v1/health
 ```
 
-Every endpoint is described in [docs/api.md](docs/api.md). While the API runs, http://localhost:8000/docs lets you try them.
+[docs/security.md](docs/security.md) explains what protects the data. Every endpoint is described in [docs/api.md](docs/api.md). While the API runs, http://localhost:8000/docs lets you try them.
 
 ```bash
 cd backend

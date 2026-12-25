@@ -4,13 +4,15 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_admin, get_db, get_editor, get_organization
+from app.api.deps import get_admin, get_db, get_editor, get_organization, limited
 from app.core.code_version import RESTART_MESSAGE, restart_needed
+from app.core.security import training_limiter
 from app.models import Organization, User
 from app.schemas.imports import ImportKind, ImportOverview, ImportPreview, ImportResult, TrainingState
 from app.services import imports as service
 from app.services import training
-from app.services.csv_files import MAX_BYTES, FileError
+from app.services.audit import record as log
+from app.services.csv_files import MAX_BYTES, FileError, check_name
 from app.services.snapshot import forget_snapshot
 
 router = APIRouter(tags=["imports"])
@@ -29,6 +31,10 @@ class Upload:
         date_order: Literal["auto", "day", "month"] = Form("auto"),
     ):
         self.name = file.filename or "file.csv"
+        try:
+            check_name(self.name)
+        except FileError as error:
+            raise HTTPException(400, str(error)) from error
         self.data = file.file.read(MAX_BYTES + 1)
         self.mapping = self._names(mapping) if mapping is not None else None
         self.plans = self._names(plans)
@@ -94,15 +100,19 @@ def delete_data(db: Session = Depends(get_db), organization: Organization = Depe
     forget_snapshot(organization.id)
     training.forget(organization.id)
     for path in model_files:
-        path.unlink(missing_ok=True)
+        # The names come from the database. Nothing outside the models' folder may ever be deleted.
+        if path.resolve().is_relative_to(service.MODELS):
+            path.unlink(missing_ok=True)
     return Response(status_code=204)
 
 
-@router.post("/models/train", response_model=TrainingState, status_code=202)
-def train_models(organization: Organization = Depends(get_organization), _: User = Depends(get_editor)):
+@router.post("/models/train", response_model=TrainingState, status_code=202, dependencies=[Depends(limited(training_limiter, "Training ran 10 times in the last hour. Try again later.", per_company=True))])
+def train_models(db: Session = Depends(get_db), organization: Organization = Depends(get_organization), user: User = Depends(get_editor)):
     """Starts training in the background. `GET /imports` says when it is done."""
     if restart_needed():
         raise HTTPException(409, RESTART_MESSAGE)
     if not training.start(organization.id):
         raise HTTPException(409, "The model is already being trained.")
+    log(db, organization.id, user, "models.training_started", "model")
+    db.commit()
     return training.state(organization.id)

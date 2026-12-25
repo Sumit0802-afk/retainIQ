@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Puts RetainIQ on an Ubuntu server, such as Amazon Lightsail. docs/deploy-aws.md has the steps.
 #   First time, and to change an answer:  curl -fsSL https://raw.githubusercontent.com/Sumit0802-afk/retainIQ/main/infra/aws/setup.sh | sudo bash
-#   Afterwards:  sudo retainiq update | logs | test-email | setup
+#   Afterwards:  sudo retainiq update | logs | test-email | backup | restore FILE | setup
 set -euo pipefail
 
 REPO=${RETAINIQ_REPO:-https://github.com/Sumit0802-afk/retainIQ.git}
 HOME_DIR=/opt/retainiq
 SETTINGS=$HOME_DIR/infra/aws/.env
+BACKUPS=/var/backups/retainiq
+KEEP_DAYS=14
 
 say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 stop() { printf '\n\033[33mSTOPPED: %s\033[0m\n' "$*" >&2; exit 1; }
@@ -34,7 +36,7 @@ install_tools() {
     say 'Installing Docker. This takes a minute or two.'
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq docker.io docker-compose-v2 git curl >/dev/null
+    apt-get install -y -qq docker.io docker-compose-v2 git curl cron >/dev/null
     # Building the website needs more memory than a small server has.
     if ! swapon --show | grep -q .; then
         fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null && swapon /swapfile
@@ -63,6 +65,9 @@ ask_settings() {
     # The database keeps the password it was created with, so an earlier one is never replaced.
     local database_password; database_password=$(saved POSTGRES_PASSWORD)
     [ -n "$database_password" ] || database_password=$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')
+    # The same goes for the key of the secrets in it.
+    local encryption_key; encryption_key=$(saved DATA_ENCRYPTION_KEY)
+    [ -n "$encryption_key" ] || encryption_key=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
     # Readable by root and by the API's own user, and by nobody else.
     install -m 640 -g 10001 /dev/null "$SETTINGS.new"
     cat >"$SETTINGS.new" <<EOF
@@ -72,6 +77,7 @@ APP_ENV=production
 BEHIND_PROXY=true
 POSTGRES_PASSWORD=$database_password
 DATABASE_URL=postgresql://retainiq:$database_password@database:5432/retainiq
+DATA_ENCRYPTION_KEY=$encryption_key
 SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=$SMTP_USER
@@ -94,7 +100,9 @@ check_name() {
 
 start() {
     say 'Building and starting RetainIQ. The first time takes 5 to 15 minutes. Keep this window open.'
-    compose build -q
+    # Also gets the newest security fixes for the systems underneath.
+    compose pull -q database entrance
+    compose build -q --pull
     # The API reads its settings when it starts, so it always starts afresh.
     compose up -d --remove-orphans --force-recreate api website entrance
     docker image prune -f >/dev/null
@@ -119,14 +127,46 @@ test_email() {
     compose exec -T api python -m scripts.test_email "$(saved SMTP_USER)" || true
 }
 
+backup() {
+    install -d -m 700 "$BACKUPS"
+    local file; file=$BACKUPS/retainiq-$(date -u +%Y%m%d-%H%M%S).dump
+    # Written under another name first, so a copy that was cut off never looks complete.
+    (umask 077; compose exec -T database pg_dump -U retainiq -Fc retainiq >"$file.part") || { rm -f "$file.part"; stop 'The backup failed. Is RetainIQ running? See: sudo retainiq logs'; }
+    compose exec -T database pg_restore --list <"$file.part" >/dev/null || { rm -f "$file.part"; stop 'The backup could not be read back, so it was not kept.'; }
+    mv "$file.part" "$file"
+    find "$BACKUPS" -name 'retainiq-*.dump' -mtime "+$KEEP_DAYS" -delete
+    say "Backup saved: $file"
+}
+
+restore() {
+    local file=${1:-} answer
+    [ -f "$file" ] || stop "Name a backup file. These exist: $(ls -1 "$BACKUPS" 2>/dev/null | tail -5 | tr '\n' ' ')"
+    printf 'This replaces everything in the database with %s. Type yes to go on: ' "$file" >/dev/tty
+    read -r answer </dev/tty; [ "$answer" = yes ] || stop 'Nothing was changed.'
+    backup
+    compose stop api
+    # All or nothing: if any part fails, the database stays as it was.
+    compose exec -T database pg_restore -U retainiq -d retainiq --clean --if-exists --single-transaction <"$file" || { compose start api; stop 'The restore failed, so nothing was changed.'; }
+    compose start api
+    say 'The backup is back in place.'
+}
+
+schedule_backups() {
+    install -d -m 700 "$BACKUPS"
+    printf '%s\n' '# Made by RetainIQ. A copy of the database every night.' 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' '30 20 * * * root /usr/local/bin/retainiq backup >/var/log/retainiq-backup.log 2>&1' >/etc/cron.d/retainiq-backup
+    chmod 644 /etc/cron.d/retainiq-backup
+}
+
 main() {
     [ "$(id -u)" = 0 ] || stop 'Put sudo in front of the command.'
     case ${1:-setup} in
-        setup) install_tools; get_code; ask_settings; check_name; start; wait_for_website; test_email ;;
-        update) [ -f "$SETTINGS" ] || stop 'Run this first: sudo retainiq setup'; get_code; start; wait_for_website ;;
+        setup) install_tools; get_code; ask_settings; check_name; start; schedule_backups; wait_for_website; test_email ;;
+        update) [ -f "$SETTINGS" ] || stop 'Run this first: sudo retainiq setup'; backup; get_code; start; schedule_backups; wait_for_website ;;
+        backup) backup ;;
+        restore) restore "${2:-}" ;;
         logs) compose logs --tail 100 api entrance ;;
         test-email) test_email ;;
-        *) stop 'Use: sudo retainiq update, logs, test-email or setup' ;;
+        *) stop 'Use: sudo retainiq update, logs, test-email, backup, restore or setup' ;;
     esac
 }
 

@@ -232,9 +232,10 @@ def _build_and_keep(session: Session, organization_id: int) -> Snapshot:
 
 def _refresh(organization_id: int) -> None:
     from app.db.session import SessionLocal
+    from app.db.tenancy import company
 
     try:
-        with SessionLocal() as session:
+        with SessionLocal() as session, company(session, organization_id):
             _build_and_keep(session, organization_id)
     finally:
         with _lock:

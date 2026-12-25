@@ -73,7 +73,7 @@ def test_signup_to_dashboard(api, db, inbox):  # noqa: F811
     assert account["organization"]["name"] == "Neha Verma's workspace" and account["user"]["role"] == "admin"
     assert account["hasData"] is False and account["lastLogin"] is not None
     assert browser.get("/api/v1/customers").json()["rows"] == []
-    assert db.scalar(select(User.password_hash).where(User.username == "neha.v")).startswith("scrypt$")
+    assert db.scalar(select(User.password_hash).where(User.username == "neha.v")).startswith("$argon2id$")
 
 
 def test_signup_rules(api, db, inbox):  # noqa: F811
@@ -389,7 +389,7 @@ def test_email_check_names_the_problem_and_hides_the_key(api, monkeypatch):  # n
     for name, value in {"app_env": "production", "smtp_host": "smtp-relay.brevo.com", "smtp_port": 2525, "mail_from": "me@shop.example"}.items():
         monkeypatch.setattr(settings, name, value)
     monkeypatch.setenv("BREVO_KEY", "xkeysib-secret")
-    assert "BREVO_KEY" in check()["problem"] and not sent
+    assert "a similar name" in check()["problem"] and "BREVO_KEY" not in check()["problem"] and not sent
     monkeypatch.setattr(settings, "smtp_password", SecretStr("xkeysib-secret"))
     assert "is in SMTP_PASSWORD" in check()["problem"]
     monkeypatch.setattr(settings, "brevo_api_key", SecretStr("xkeysib-secret"))

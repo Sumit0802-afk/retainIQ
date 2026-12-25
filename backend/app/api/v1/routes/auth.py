@@ -8,9 +8,9 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.deps import SESSION_COOKIE, get_db, get_visitor
+from app.api.deps import SESSION_COOKIE, get_db, get_visitor, set_cookie
 from app.core.config import settings
-from app.core.security import account_limiter, login_limiter, new_token, request_limiter, two_factor_limiter
+from app.core.security import account_limiter, address_limiter, login_limiter, new_token, request_limiter, two_factor_limiter
 from app.models import User
 from app.models.enums import CodePurpose
 from app.schemas.auth import (
@@ -18,23 +18,29 @@ from app.schemas.auth import (
     SignupInput, TwoFactorInput, Username,
 )
 from app.services import auth as service
-from app.services import codes, mailer, oauth
+from app.services import audit, codes, mailer, oauth
 from app.services.auth import Visitor
 from app.services.email_template import new_password_advice
 
 logger = logging.getLogger("uvicorn.error")
-router = APIRouter(prefix="/auth", tags=["auth"])
 
 OAUTH_COOKIE = "retainiq_oauth"
 LOCKED = "Too many wrong attempts, so this account is locked. Try again in 15 minutes."
 
 
+def note_visitor(db: Session = Depends(get_db), visitor: Visitor = Depends(get_visitor)) -> None:
+    """For the audit log."""
+    db.info[audit.VISITOR] = visitor
+
+
+router = APIRouter(prefix="/auth", tags=["auth"], dependencies=[Depends(note_visitor)])
+
+
 def slow_down(visitor: Visitor = Depends(get_visitor)) -> None:
     """Stops one address from trying out many emails, usernames or codes."""
-    key = (visitor.ip_address or "",)
-    if request_limiter.is_blocked(key):
+    if not request_limiter.allow((visitor.ip_address or "",)):
+        audit.notice("limit.reached", visitor)
         raise HTTPException(429, "Too many requests. Try again in 15 minutes.")
-    request_limiter.record(key)
 
 
 def require_email() -> None:
@@ -44,11 +50,6 @@ def require_email() -> None:
 
 def sent(email: str, token: str | None = None) -> CodeSent:
     return CodeSent(email=email, token=token, expires_in=int(codes.LIFETIME.total_seconds()), resend_in=int(codes.RESEND_AFTER.total_seconds()))
-
-
-def set_cookie(response: Response, name: str, value: str, max_age: int | None, path: str = "/") -> None:
-    # HttpOnly keeps the value away from JavaScript. Lax stops other websites from using it in their own requests.
-    response.set_cookie(name, value, max_age=max_age, httponly=True, samesite="lax", secure=settings.app_env == "production", path=path)
 
 
 def send_now(db: Session, user: User, purpose: CodePurpose) -> CodeSent:
@@ -156,6 +157,7 @@ def verify_email(data: EmailCode, db: Session = Depends(get_db)):
     user = service.find_user(db, data.email)
     codes.check_code(db, user, CodePurpose.VERIFY_EMAIL, data.code)
     user.email_verified_at = codes.now()
+    audit.record(db, user.organization_id, user, "account.created", "user", user.id)
     db.commit()
 
 
@@ -170,13 +172,20 @@ def resend_verification(data: EmailInput, tasks: BackgroundTasks, db: Session = 
 @router.post("/login", response_model=LoginResult)
 def login(data: LoginInput, response: Response, tasks: BackgroundTasks, db: Session = Depends(get_db), visitor: Visitor = Depends(get_visitor)):
     name = service.normal_phone(data.identifier) or data.identifier.lower()
-    here, anywhere = (visitor.ip_address or "", name), (name,)
-    if login_limiter.is_blocked(here) or account_limiter.is_blocked(anywhere):
+    here, anywhere, address = (visitor.ip_address or "", name), (name,), (visitor.ip_address or "",)
+    if login_limiter.is_blocked(here) or account_limiter.is_blocked(anywhere) or service.is_under_attack(db, service.candidates(db, data.identifier)):
+        audit.notice("login.locked", visitor)
         raise HTTPException(429, LOCKED)
+    if address_limiter.is_blocked(address):
+        audit.notice("login.address_blocked", visitor)
+        raise HTTPException(429, "Too many wrong attempts from your network. Try again in 15 minutes.")
     user, people = service.check_login(db, data.identifier, data.password)
     if user is None:
         login_limiter.record(here)
         account_limiter.record(anywhere)
+        address_limiter.record(address)
+        if not people:
+            audit.notice("login.failed_unknown_account", visitor)
         for person in people:
             service.record_login(db, person, visitor, "password", False)
         db.commit()
@@ -233,6 +242,10 @@ def login_two_factor(
 @router.post("/logout", status_code=204)
 def logout(db: Session = Depends(get_db), token: str | None = Cookie(None, alias=SESSION_COOKIE)):
     if token:
+        session = service.find_session(db, token)
+        if session is not None:
+            user = db.get_one(User, session.user_id)
+            audit.record(db, user.organization_id, user, "logout", "session", session.id)
         service.end_session(db, token)
         db.commit()
     response = Response(status_code=204)
@@ -275,6 +288,7 @@ def reset_password(data: ResetInput, tasks: BackgroundTasks, db: Session = Depen
         raise HTTPException(400, "You used this password before. Choose a new one.")
     service.set_password(db, user, data.password)
     row.used_at = codes.now()
+    audit.record(db, user.organization_id, user, "password.reset", "user", user.id)
     db.commit()
     tasks.add_task(mailer.send_email_later, user.email, "Your RetainIQ password was changed", (
         f"Hi {user.full_name},\n\nYour password was changed, and every device was signed out.\n\nIf this wasn't you, {new_password_advice()}"))

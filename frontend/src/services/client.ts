@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 /** These replies carry a sentence written for the person using the website. */
-const READABLE = [400, 401, 403, 409, 429, 500, 502, 503];
+const READABLE = [400, 401, 403, 409, 413, 429, 500, 502, 503];
 
 async function toError(response: Response) {
   const detail = READABLE.includes(response.status) ? (await response.json().catch(() => null))?.detail : undefined;

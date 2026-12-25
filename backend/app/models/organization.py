@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin, TimestampMixin, choice
+from app.db.encrypted import EncryptedText
 from app.models.enums import CodePurpose, UserRole
 
 
@@ -43,7 +44,7 @@ class User(IdMixin, TimestampMixin, Base):
     phone_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The authenticator app's secret. Two-step login is on once `totp_enabled_at` is set.
-    totp_secret: Mapped[str | None] = mapped_column(String(64))
+    totp_secret: Mapped[str | None] = mapped_column(EncryptedText(255))
     totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # The time step of the last accepted code, so one code can't be used twice.
     totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
@@ -62,6 +63,11 @@ class UserSession(IdMixin, Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # The browser gets a new token now and then. The one before it is remembered, so that using a copied one is noticed.
+    previous_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    rotated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # When the browser first used the new token. Until then the one before it still works, in case the reply got lost.
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # "Keep me signed in". Without it, the session also ends after a while without activity.
     remember: Mapped[bool] = mapped_column(server_default=text("true"))
     # True between the password and the authenticator code. Such a session opens nothing else.
@@ -140,5 +146,8 @@ class AuditLog(IdMixin, Base):
     action: Mapped[str] = mapped_column(String(80))
     entity_type: Mapped[str] = mapped_column(String(60))
     entity_id: Mapped[int | None] = mapped_column(BigInteger)
+    # Never holds passwords, codes, tokens or keys. See app/services/audit.py.
     changes: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    ip_address: Mapped[str | None] = mapped_column(String(45))
+    device: Mapped[str | None] = mapped_column(String(80))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

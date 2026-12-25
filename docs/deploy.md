@@ -27,6 +27,8 @@ Visitors only open the website. It passes every `/api/v1` request on to the API 
 | `MAIL_FROM` | The verified sender address |
 | `GEMINI_API_KEY` | The key from your own `backend/.env` |
 
+Render makes `DATA_ENCRYPTION_KEY` itself. If it is missing under Environment, add it with Render's Generate button. Keep a copy somewhere safe and never change it: with another key, people who use an authenticator app can't finish signing in.
+
 Keep these values out of git, chats and screenshots.
 
 The online database starts empty, so create an account on the website, then add files under Import data and train the models there. Accounts and customers on your own computer stay where they are.
@@ -40,4 +42,6 @@ The online database starts empty, so create an account on the website, then add 
 - **Locked out because email stopped?** Set `LOGIN_EMAIL_CODE` to `false` on Render.
 - **Google and GitHub login** use the website's address online: `https://<website>/api/v1/auth/oauth/google/callback`.
 - **Before showing it to someone,** open the website a few minutes early so that the server is awake.
+- **Backups:** Neon's free plan keeps only a short history. Save your own copy regularly with `pg_dump --format=custom "<Neon's connection string>" > retainiq.dump`, and store it somewhere private.
+- **Security:** `docs/security.md` says what protects the data.
 - **Limits by visitor** use the address in `X-Forwarded-For`. Someone who calls the Render address directly can fake it. The limits per account and per code still apply.

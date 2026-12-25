@@ -4,12 +4,16 @@ Gemini never sees the database. It picks a tool by its description, this file ru
 Emails are left out on purpose, because everything returned here is sent to Google.
 """
 
+from app.services import audit
+from app.services.ai_safety import check_arguments, clean_data
 from app.services.analytics import AT_RISK, BANDS, PLANS, RANGE_DAYS, SEGMENT_RULES, Metrics, total
 from app.services.customers import search_customers
 from app.services.formatting import RANGE_LABELS, RISK_LABELS, format_currency, format_date, format_number, format_percent
 from app.services.snapshot import CustomerRecord
 
 MAX_ROWS = 10
+# For one question. More than this is a model going round in circles, or being led astray.
+MAX_CALLS = 15
 _SORTS = {
     "leaving_risk": "churnProbability", "ltv": "ltv", "monthly_revenue": "mrr", "engagement": "engagement",
     "signup_date": "signupDate", "name": "name",
@@ -70,6 +74,8 @@ DECLARATIONS = [
     },
 ]
 
+_DECLARED = {d["name"]: d for d in DECLARATIONS}
+
 
 class ToolBox:
     """Runs the tools for one question, and keeps the table and links to show under the answer.
@@ -91,7 +97,7 @@ class ToolBox:
         self.results: list[dict] = []
 
     def run(self, name: str, args: dict) -> dict:
-        result = self._run(name, args)
+        result = clean_data(self._run(name, args))
         self.calls.append((name, args))
         self.results.append(result)
         return result
@@ -102,9 +108,14 @@ class ToolBox:
             "get_leaving_risk": self.get_leaving_risk, "get_ltv": self.get_ltv, "get_segments": self.get_segments,
             "get_campaigns": self.get_campaigns,
         }
-        if name not in tools:
-            return {"error": f"There is no tool called {name}."}
+        # Only this list can ever run. Everything on it reads the figures of the signed-in person's company, and changes nothing.
+        if name not in tools or name not in _DECLARED:
+            audit.notice("ai.tool_refused", company_id=self.metrics.snapshot.organization_id)
+            return {"error": "There is no tool with that name."}
+        if len(self.calls) >= MAX_CALLS:
+            return {"error": "No more tools can be used for this question. Answer with what you have."}
         try:
+            check_arguments(_DECLARED[name], args)
             return tools[name](**args)
         except (TypeError, ValueError, KeyError) as error:
             # Gemini reads this and can call the tool again with better arguments.

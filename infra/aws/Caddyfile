@@ -1,5 +1,10 @@
 {$DOMAIN} {
 	encode zstd gzip
+	header -Server
+	header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	request_body {
+		max_size 27MB
+	}
 	handle /api/v1/* {
 		reverse_proxy api:8000
 	}

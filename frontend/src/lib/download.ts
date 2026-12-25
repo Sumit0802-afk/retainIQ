@@ -13,7 +13,8 @@ function save(name: string, type: string, content: string) {
 function csvCell(value: string | number) {
   let text = String(value);
   // Stop spreadsheets from running text cells as formulas.
-  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  // Spaces, line breaks and the wide signs of Asian keyboards don't stop them, so those count too.
+  if (typeof value === "string" && /^[\s\u0000-\u001f\u200b\ufeff]*[=+\-@\uff1d\uff0b\uff0d\uff20|]|^[\t\r\n]/.test(text)) text = `'${text}`;
   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 

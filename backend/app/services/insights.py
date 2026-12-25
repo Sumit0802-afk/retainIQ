@@ -15,8 +15,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models import DashboardInsight, User
-from app.services import ai_assistant
+from app.services import ai_assistant, ai_safety
 from app.services.analytics import AT_RISK, total
 from app.services.dashboard import Dashboard, expected_loss, is_high, main_driver, view_members
 from app.services.fact_check import find_problems
@@ -287,12 +288,12 @@ def _problems(item: dict, facts: list[dict], names: list[str]) -> list[str]:
     text = "\n".join(value for key, value in item.items() if key in ("title", "insight", "impact", "action", "reason"))
     if len(text.split()) > MAX_WORDS or any(not str(value).strip() for value in item.values()):
         return ["an empty or very long text"]
-    return find_problems(text, facts, "", [], names)
+    return [*ai_safety.unsafe_parts(text, INSTRUCTIONS), *find_problems(text, facts, "", [], names)]
 
 
 def write_with_gemini(board: Dashboard, insights: list[dict], todo: list[dict], client=None) -> tuple[list[dict], dict[str, str]]:
     """Gemini's wording of the insights and of the reasons for the actions. Raises AssistantError when it can't."""
-    facts = _facts(insights, todo)
+    facts = ai_safety.clean_data(_facts(insights, todo))
     names = [c.name for c in board.group.base.all]
     known = {i["topic"]: i for i in insights}
     # An insight may only use the figures of its own topic, so a true figure can't end up under the wrong heading.
@@ -349,7 +350,8 @@ def _respond(board: Dashboard, saved: DashboardInsight | None, note: str | None 
         todo = [{**a, "reason": reasons.get(a["id"], a["reason"]), "written_by": "gemini" if a["id"] in reasons else "rules"} for a in todo]
     insights = saved.content["insights"] if saved is not None else basic_insights(board)
     if note is None and saved is None and not ai_assistant.is_configured():
-        note = "These come from fixed rules, not AI. To turn on AI insights, add GEMINI_API_KEY to backend/.env and restart the API."
+        how = "" if settings.app_env == "production" else " To turn on AI insights, add GEMINI_API_KEY to backend/.env and restart the API."
+        note = f"These come from fixed rules, not AI.{how}"
     return {
         "insights": insights, "actions": todo, "source": "gemini" if saved is not None else "rules", "generated_at": saved.created_at if saved is not None else None,
         "outdated": saved is not None and (saved.as_of != board.snapshot.as_of or saved.content["scores"] != board.snapshot.churn_source),

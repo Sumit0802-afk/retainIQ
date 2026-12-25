@@ -1,0 +1,64 @@
+# Runs the tests and looks for known vulnerabilities on every change, and every Monday, because new ones are found all the time.
+name: Checks
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "30 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: retainiq
+          POSTGRES_PASSWORD: local_dev_password
+          POSTGRES_DB: retainiq
+        ports: ["127.0.0.1:15432:5432"]
+        options: --health-cmd "pg_isready -U retainiq" --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt -c constraints.txt pip-audit bandit
+      - name: Known vulnerabilities
+        run: pip-audit -r constraints.txt --no-deps
+      - name: Risky code
+        run: bandit -q -r app scripts -ll
+      - name: Tests
+        run: python -m pytest -q
+
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-fund
+      - name: Known vulnerabilities
+        run: npm audit --audit-level=moderate
+      - run: npm run lint
+      - run: npm run build

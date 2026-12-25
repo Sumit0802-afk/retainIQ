@@ -2,21 +2,21 @@
 
 from urllib.parse import quote
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException
-from sqlalchemy import delete, select
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Query
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import SESSION_COOKIE, get_admin, get_db, get_organization, get_user
 from app.core.security import hash_token, login_limiter, new_token, new_totp_secret, verify_password
-from app.models import LoginEvent, Organization, User, UserSession
+from app.models import AuditLog, LoginEvent, Organization, User, UserSession
 from app.models.enums import CodePurpose
 from app.schemas.auth import (
-    Account, Code, LoginEventOut, OrganizationUpdate, PasswordChange, PasswordConfirm, ProfileUpdate, RecoveryCodes, SessionOut, TwoFactorSetup,
+    Account, AuditPage, Code, LoginEventOut, OrganizationUpdate, PasswordChange, PasswordConfirm, ProfileUpdate, RecoveryCodes, SessionOut, TwoFactorSetup,
 )
 from app.schemas.common import CamelModel
 from app.services import auth as service
 from app.services import codes, mailer
-from app.services.campaigns import log
+from app.services.audit import record as log
 
 router = APIRouter(prefix="/auth", tags=["account"])
 
@@ -37,6 +37,8 @@ def confirm_password(db: Session, user: User, password: str) -> None:
         correct = user.totp_enabled_at is None or service.check_two_factor(db, user, password)
     if not correct:
         login_limiter.record(key)
+        log(db, user.organization_id, user, "password.confirmation_failed", "user", user.id)
+        db.commit()
         raise HTTPException(400, "That isn't right. Check it and try again.")
     login_limiter.clear(key)
 
@@ -53,9 +55,12 @@ def me(db: Session = Depends(get_db), user: User = Depends(get_user)):
 @router.patch("/me", response_model=Account)
 def update_profile(data: ProfileUpdate, db: Session = Depends(get_db), user: User = Depends(get_user)):
     phone = (service.normal_phone(data.phone) or data.phone) if data.phone else None
+    changed = [name for name, new, old in (("name", data.name, user.full_name), ("phone", phone, user.phone)) if new != old]
     if phone != user.phone:
         user.phone, user.phone_verified_at = phone, None
     user.full_name = data.name
+    if changed:
+        log(db, user.organization_id, user, "profile.updated", "user", user.id, {"fields": changed})
     db.commit()
     return service.account(db, user)
 
@@ -79,10 +84,8 @@ def change_password(data: PasswordChange, tasks: BackgroundTasks, db: Session = 
     service.require_strong_password(user.email, user.username, data.password)
     if service.was_used_before(db, user, data.password):
         raise HTTPException(400, "You used this password before. Choose a new one.")
-    current = service.find_session(db, token)
-    keep = service.Visitor(current.device, current.ip_address), current.remember, current.expires_at
-    service.set_password(db, user, data.password)
-    db.add(UserSession(user_id=user.id, token_hash=hash_token(token), device=keep[0].device, ip_address=keep[0].ip_address, remember=keep[1], expires_at=keep[2], last_seen_at=service.now()))
+    service.set_password(db, user, data.password, keep_token=token)
+    log(db, user.organization_id, user, "password.changed", "user", user.id)
     db.commit()
     tell(tasks, user, "Your password was changed, and your other devices were signed out.")
 
@@ -92,19 +95,21 @@ def change_password(data: PasswordChange, tasks: BackgroundTasks, db: Session = 
 @router.get("/sessions", response_model=list[SessionOut])
 def sessions(db: Session = Depends(get_db), user: User = Depends(get_user), token: str = Cookie(alias=SESSION_COOKIE)):
     rows = db.scalars(select(UserSession).where(UserSession.user_id == user.id, UserSession.expires_at > service.now(), UserSession.needs_two_factor.is_(False)).order_by(UserSession.last_seen_at.desc()))
-    return [{"id": r.id, "device": r.device, "ip_address": r.ip_address, "created_at": r.created_at, "last_seen_at": r.last_seen_at, "current": r.token_hash == hash_token(token)} for r in rows]
+    return [{"id": r.id, "device": r.device, "ip_address": r.ip_address, "created_at": r.created_at, "last_seen_at": r.last_seen_at, "current": hash_token(token) in (r.token_hash, r.previous_token_hash)} for r in rows]
 
 
 @router.delete("/sessions/{session_id}", status_code=204)
 def end_one_session(session_id: int, db: Session = Depends(get_db), user: User = Depends(get_user)):
     if not db.execute(delete(UserSession).where(UserSession.id == session_id, UserSession.user_id == user.id)).rowcount:
         raise HTTPException(404, "This device is already signed out.")
+    log(db, user.organization_id, user, "session.revoked", "session", session_id)
     db.commit()
 
 
 @router.post("/sessions/end-others", status_code=204)
 def end_other_sessions(db: Session = Depends(get_db), user: User = Depends(get_user), token: str = Cookie(alias=SESSION_COOKIE)):
     service.end_all_sessions(db, user, keep_token=token)
+    log(db, user.organization_id, user, "session.others_revoked", "user", user.id)
     db.commit()
 
 
@@ -134,6 +139,7 @@ def enable_two_factor(data: CodeOnly, tasks: BackgroundTasks, db: Session = Depe
         raise HTTPException(400, "That code isn't right. Check it and try again.")
     recovery = [new_token()[:10].lower().replace("-", "x").replace("_", "y") for _ in range(8)]
     user.totp_enabled_at, user.recovery_codes = service.now(), [hash_token(c) for c in recovery]
+    log(db, user.organization_id, user, "two_factor.enabled", "user", user.id)
     db.commit()
     tell(tasks, user, "Two-step login was turned on.")
     return {"codes": [f"{c[:5]}-{c[5:]}" for c in recovery]}
@@ -144,6 +150,7 @@ def disable_two_factor(data: PasswordConfirm, tasks: BackgroundTasks, db: Sessio
     confirm_password(db, user, data.password)
     user.totp_secret = user.totp_enabled_at = user.totp_last_step = None
     user.recovery_codes = []
+    log(db, user.organization_id, user, "two_factor.disabled", "user", user.id)
     db.commit()
     tell(tasks, user, "Two-step login was turned off.")
 
@@ -172,3 +179,21 @@ def verify_phone(data: CodeOnly, db: Session = Depends(get_db), user: User = Dep
     user.phone_verified_at = service.now()
     db.commit()
     return service.account(db, user)
+
+
+# The company's audit log
+
+@router.get("/audit", response_model=AuditPage)
+def audit_log(
+    action: str | None = Query(None, max_length=80, pattern=r"^[a-z_.]+$"), page: int = Query(1, ge=1, le=10_000), page_size: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db), admin: User = Depends(get_admin),
+):
+    """Who did what in this company, newest first. `action` can be a whole action or its first part, such as `login`."""
+    mine = [AuditLog.organization_id == admin.organization_id]
+    if action:
+        mine.append((AuditLog.action == action) | AuditLog.action.startswith(f"{action}.", autoescape=True))
+    rows = db.execute(select(AuditLog, User.full_name).outerjoin(User, User.id == AuditLog.user_id).where(*mine).order_by(AuditLog.id.desc()).offset((page - 1) * page_size).limit(page_size))
+    return {
+        "total": db.scalar(select(func.count()).select_from(AuditLog).where(*mine)),
+        "rows": [{"id": r.id, "at": r.created_at, "action": r.action, "person": name, "entity_type": r.entity_type, "entity_id": r.entity_id, "details": r.changes, "ip_address": r.ip_address, "device": r.device} for r, name in rows],
+    }

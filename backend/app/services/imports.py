@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.bulk import copy, reserve_ids
 from app.models import Campaign, ChurnPrediction, Customer, CustomerFeature, DashboardInsight, Invoice, LtvPrediction, ModelRun, Organization, Payment, Subscription, UsageEvent, User
-from app.services.campaigns import log
+from app.services.audit import record as log
 from app.services.csv_files import FIELDS, PLANS, FileError, Known, Table, check_rows, date_values, parse_date, read_table, reads_month_first, suggest_mapping, suggest_plan
 from app.services.customer_features import build_customer_features
 from app.services.snapshot import as_of_date
@@ -25,6 +25,9 @@ KINDS = ("customers", "usage", "payments", "tickets")
 RETRY_DAYS = 14
 # Used for every event, because files give days. Noon keeps the day the same in nearby time zones.
 NOON = time(12, tzinfo=timezone.utc)
+_ROOT = Path(__file__).resolve().parents[3]
+# Where models were kept before they moved into the database.
+MODELS = _ROOT / "ml" / "artifacts"
 
 
 def today() -> date:
@@ -280,7 +283,7 @@ def save_file(session: Session, organization: Organization, user: User, kind: st
     else:
         _save_events(session, kind, checked.rows)
     _refresh(session, organization.id)
-    log(session, organization.id, user, "data.imported", kind, None, {"file": name[:120], **result})
+    log(session, organization.id, user, "data.imported", kind, None, {"file": "".join(c for c in name.replace("\\", "/").split("/")[-1] if c.isprintable())[:120], **result})
     return result
 
 
@@ -331,8 +334,7 @@ def delete_everything(session: Session, organization: Organization, user: User) 
     Returns the model files, which the caller deletes once the change is committed.
     """
     _lock(session, organization.id)
-    root = Path(__file__).resolve().parents[3]
-    paths = [root / p for p in session.scalars(select(ModelRun.artifact_path).where(ModelRun.organization_id == organization.id)) if p]
+    paths = [_ROOT / p for p in session.scalars(select(ModelRun.artifact_path).where(ModelRun.organization_id == organization.id)) if p]
     count = session.scalar(select(func.count()).select_from(Customer).where(Customer.organization_id == organization.id))
     runs = select(ModelRun.id).where(ModelRun.organization_id == organization.id)
     for table in (ChurnPrediction, LtvPrediction):

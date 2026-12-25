@@ -15,6 +15,14 @@ MAX_BYTES = 25 * 1024 * 1024
 MAX_ROWS = 500_000
 # The website lists this many problems. The total is always exact.
 MAX_PROBLEMS = 1000
+MAX_COLUMNS = 200
+# Longer than any field we keep, so nothing useful is lost. A cell of a million characters would take minutes to check.
+MAX_CELL = 1000
+# How other kinds of files start: PDF, pictures, programs, archives and web pages.
+NOT_CSV = (b"%PDF", b"\x89PNG", b"\xff\xd8\xff", b"GIF8", b"MZ", b"\x7fELF", b"\x1f\x8b", b"Rar!", b"7z\xbc\xaf", b"{\\rtf")
+_WEB_PAGE = re.compile(r"\s*<(?:!doctype|html|\?xml|script|svg)", re.IGNORECASE)
+# What a spreadsheet would run instead of show, such as =HYPERLINK(...) or @SUM(...). "-" and "+91" are fine.
+_FORMULA = re.compile(r"\s*(?:=|[+\-@]\s*[A-Za-z_][\w.]*\s*[(|!]|[+\-@].*\|.*!)")
 EMPTY = {"", "-", "na", "n/a", "null", "none", "nil", "nan"}
 
 
@@ -111,26 +119,36 @@ def _decode(data: bytes) -> str:
         return data.decode("cp1252", errors="replace")
 
 
+def check_name(name: str) -> None:
+    if not name.lower().endswith((".csv", ".txt", ".tsv")):
+        raise FileError("Upload a CSV file. Its name ends in .csv.")
+
+
 def read_table(data: bytes) -> Table:
     if len(data) > MAX_BYTES:
         raise FileError(f"This file is over {MAX_BYTES // 1024 // 1024} MB. Split it into smaller files and upload them one by one.")
     if data[:4] == b"PK\x03\x04" or data[:4] == b"\xd0\xcf\x11\xe0":
         raise FileError("This is an Excel file. In Excel, choose File, Save As, and pick CSV UTF-8. Then upload that file.")
     text = _decode(data)
-    if "\x00" in text:
+    if data.startswith(NOT_CSV) or "\x00" in text or _WEB_PAGE.match(text[:200]):
         raise FileError("This doesn't look like a CSV file.")
-    first = next((line for line in text.splitlines() if line.strip()), "")
+    first = next((line for line in io.StringIO(text) if line.strip()), "")
     if not first:
         raise FileError("This file is empty.")
     delimiter = max(",;\t|", key=first.count)
+    if first.count(delimiter) >= MAX_COLUMNS:
+        raise FileError(f"This file has over {MAX_COLUMNS} columns. Keep only the ones you need, then upload it again.")
+    rows = []
     try:
-        records = list(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter))
+        # Read one at a time, so a file made to fill the memory is stopped early.
+        for number, record in enumerate(csv.reader(io.StringIO(text, newline=""), delimiter=delimiter), start=1):
+            cells = [cell[:MAX_CELL].strip() for cell in record[:MAX_COLUMNS]]
+            if any(cells):
+                rows.append((number, cells))
+                if len(rows) - 1 > MAX_ROWS:
+                    raise FileError(f"This file has over {MAX_ROWS:,} rows. Split it into smaller files and upload them one by one.")
     except csv.Error as error:
         raise FileError("This file can't be read as CSV. Save it again from your spreadsheet as CSV UTF-8.") from error
-
-    rows = [(number, [cell.strip() for cell in record]) for number, record in enumerate(records, start=1) if any(cell.strip() for cell in record)]
-    if len(rows) - 1 > MAX_ROWS:
-        raise FileError(f"This file has over {MAX_ROWS:,} rows. Split it into smaller files and upload them one by one.")
     columns: list[str] = []
     for position, name in enumerate(rows[0][1], start=1):
         name, copy = name or f"Column {position}", 2
@@ -284,15 +302,22 @@ class _Row:
         value = self.text(key)
         if not value:
             self.problem(key, "This is empty")
-        elif len(value) > limit:
-            self.problem(key, f"This is longer than {limit} characters")
+        else:
+            self._check_text(key, value, limit)
         return value
 
     def optional(self, key: str, limit: int) -> str:
         value = self.text(key)
+        self._check_text(key, value, limit)
+        return value
+
+    def _check_text(self, key: str, value: str, limit: int) -> None:
         if len(value) > limit:
             self.problem(key, f"This is longer than {limit} characters")
-        return value
+        elif _FORMULA.match(value):
+            self.problem(key, "This looks like a spreadsheet formula. Use plain text")
+        elif not value.isprintable():
+            self.problem(key, "This has a hidden character. Type it again")
 
     def day(self, key: str, month_first: bool, today: date, required: bool = True) -> date | None:
         value = self.text(key)

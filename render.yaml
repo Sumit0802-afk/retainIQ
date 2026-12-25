@@ -7,7 +7,7 @@ services:
     # The closest region to India. Create the Neon database in Singapore too.
     region: singapore
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt -c constraints.txt
     # The free plan has no separate step for database updates, so they run just before the API starts.
     startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/v1/health
@@ -33,3 +33,6 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      # Encrypts authenticator app secrets in the database. Render makes it once and keeps it.
+      - key: DATA_ENCRYPTION_KEY
+        generateValue: true

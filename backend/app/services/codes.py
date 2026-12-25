@@ -10,6 +10,7 @@ from app.core.config import settings
 from app.core.security import hash_password, hash_token, new_code, new_token, verify_password
 from app.models import AuthCode, User
 from app.models.enums import CodePurpose
+from app.services import audit
 
 LIFETIME = timedelta(minutes=10)
 RESEND_AFTER = timedelta(seconds=60)
@@ -85,18 +86,27 @@ def check_code(session: Session, user: User | None, purpose: CodePurpose, code: 
         .order_by(AuthCode.id.desc()).limit(1).with_for_update()
     )
     if row and row.attempts >= MAX_ATTEMPTS:
+        _note(session, user, purpose, "blocked")
+        session.commit()
         raise HTTPException(429, "Too many wrong codes. Ask for a new one.")
     if row and row.expires_at <= now():
         raise HTTPException(400, "This code has expired. Ask for a new one.")
     if not verify_password(code, row.code_hash if row else None):
         if row:
             row.attempts += 1
+            _note(session, user, purpose, "failed")
             # Saved even though the request fails, or the limit would never be reached.
             session.commit()
         raise HTTPException(400, "That code isn't right. Check it and try again.")
     row.used_at = now()
+    _note(session, user, purpose, "verified")
     session.flush()
     return row
+
+
+def _note(session: Session, user: User, purpose: CodePurpose, outcome: str) -> None:
+    """For the audit log. Says which kind of code it was, never the code."""
+    audit.record(session, user.organization_id, user, f"otp.{outcome}", "user", user.id, {"purpose": purpose.value})
 
 
 def find_token(session: Session, purpose: CodePurpose, token: str) -> AuthCode | None:

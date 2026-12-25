@@ -10,6 +10,7 @@ import { Segmented } from "@/components/ui/tabs";
 import { downloadReport } from "@/lib/download";
 import { formatNumber } from "@/lib/format";
 import { isMock } from "@/services/client";
+import { noteExport } from "@/services/reports";
 import type { Report } from "@/types";
 
 function ExportForm({ report, onClose }: { report: Report; onClose: () => void }) {
@@ -18,6 +19,7 @@ function ExportForm({ report, onClose }: { report: Report; onClose: () => void }
 
   function download() {
     downloadReport(report, format, keys);
+    void noteExport(report, format);
     toast.success(`${report.name} downloaded.`);
     onClose();
   }

@@ -142,7 +142,9 @@ def check_email() -> dict[str, str]:
         if settings.smtp_password.get_secret_value().strip().startswith("xkeysib-"):
             problem = "The Brevo API key is in SMTP_PASSWORD. Move it to BREVO_API_KEY."
         elif similar:
-            problem = f"BREVO_API_KEY is empty or missing. These similar names are set: {', '.join(similar)}."
+            # The names go to the log, because anyone can open this check.
+            logger.warning("BREVO_API_KEY is empty or missing. These similar names are set: %s.", ", ".join(similar))
+            problem = "BREVO_API_KEY is empty or missing, but a similar name is set. The server's log shows which one."
         else:
             problem = "BREVO_API_KEY is not set, so emails go through SMTP. Many free hosts block that."
     return {"status": "not checked" if delivery == "email" else delivery, "through": f"SMTP port {settings.smtp_port}" if settings.smtp_host else "nothing", "problem": problem}

@@ -5,6 +5,8 @@ psycopg[binary]
 alembic
 pydantic-settings
 python-multipart
+argon2-cffi
+cryptography
 pytest
 httpx
 numpy

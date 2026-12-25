@@ -38,9 +38,12 @@ The database starts empty. Create an account on the website, add files under Imp
 | `sudo retainiq update` | Gets the newest code from GitHub and restarts. A push does not update the server by itself |
 | `sudo retainiq logs` | Shows the latest messages from the API and Caddy |
 | `sudo retainiq test-email` | Sends a test email and explains what went wrong |
+| `sudo retainiq backup` | Saves the database in `/var/backups/retainiq`. This also happens every night and before each update, and copies are kept for 14 days |
+| `sudo retainiq restore FILE` | Puts a saved copy back, in place of what is there now |
 | `sudo retainiq setup` | Asks the questions again. Enter keeps an answer |
 
 - **The answers** are only in `/opt/retainiq/infra/aws/.env` on the server.
 - **The GitHub repository must stay public** for these commands, because the server downloads the code without a login.
-- **Backup:** create a snapshot on the server's Snapshots tab ($0.05 per GB a month). `docker compose down -v` deletes the database, so never add `-v`.
+- **Keep that file's `DATA_ENCRYPTION_KEY`** somewhere safe too. Without it, a restored database can't read authenticator app secrets.
+- **Backup of the whole server:** the nightly copies are on the same server, so a lost server loses them too. Also create a snapshot on the server's Snapshots tab ($0.05 per GB a month). `docker compose down -v` deletes the database, so never add `-v`.
 - **To stop all costs:** delete the server and its snapshots, and delete the static IP under Networking.

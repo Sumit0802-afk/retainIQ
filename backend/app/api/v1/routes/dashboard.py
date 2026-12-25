@@ -6,12 +6,15 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db, get_editor, get_metrics, get_user
+from app.api.deps import get_db, get_editor, get_metrics, get_user, limited
+from app.api.v1.routes.insights import AI_LIMITS
+from app.core.security import export_limiter
 from app.models import DashboardLayout, User
 from app.schemas.common import Plan, SegmentId
 from app.schemas.customer import Paginated
 from app.schemas.dashboard import DashboardCustomer, DashboardHistory, DashboardOverview, InsightReport, Interval, LayoutOut, LayoutUpdate, Preset, ViewName
 from app.services.analytics import Metrics
+from app.services.audit import record as log
 from app.services.dashboard import DATED_VIEWS, VIEWS, Dashboard, Filters, customer_row, find_customers
 from app.services.history import get_history
 from app.services.insights import generate_insights, read_insights
@@ -79,11 +82,14 @@ def customers(query: CustomerQuery = Depends(), page: int = Query(1, ge=1), page
     return {"rows": [customer_row(c, health, board.snapshot) for c in rows[first:first + page_size]], "total": len(rows), "page": page, "page_size": page_size}
 
 
-@router.get("/customers/export", response_model=list[DashboardCustomer])
-def export_customers(query: CustomerQuery = Depends(), board: Dashboard = Depends(get_dashboard)):
+@router.get("/customers/export", response_model=list[DashboardCustomer], dependencies=[Depends(limited(export_limiter, "Too many downloads. Try again later."))])
+def export_customers(query: CustomerQuery = Depends(), board: Dashboard = Depends(get_dashboard), db: Session = Depends(get_db), user: User = Depends(get_user)):
     """Every row of the list, for a download."""
     health = _known_health(board)
-    return [customer_row(c, health, board.snapshot) for c in find_customers(board, **query.values)[:MAX_EXPORT]]
+    rows = [customer_row(c, health, board.snapshot) for c in find_customers(board, **query.values)[:MAX_EXPORT]]
+    log(db, user.organization_id, user, "data.exported", "customers", None, {"view": query.values["view"], "rows": len(rows)})
+    db.commit()
+    return rows
 
 
 @router.get("/insights", response_model=InsightReport)
@@ -92,7 +98,7 @@ def insights(board: Dashboard = Depends(get_dashboard), db: Session = Depends(ge
     return read_insights(db, board)
 
 
-@router.post("/insights", response_model=InsightReport)
+@router.post("/insights", response_model=InsightReport, dependencies=AI_LIMITS)
 def new_insights(board: Dashboard = Depends(get_dashboard), db: Session = Depends(get_db), user: User = Depends(get_editor)):
     return generate_insights(db, board, user)
 

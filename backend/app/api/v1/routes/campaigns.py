@@ -7,6 +7,7 @@ from app.models import Customer, Organization, User
 from app.schemas.campaign import CampaignInput, CampaignOut, CampaignStatusUpdate, OfferInput
 from app.services import campaigns as service
 from app.services.analytics import Metrics
+from app.services.audit import record as log
 
 router = APIRouter(tags=["campaigns"])
 
@@ -45,7 +46,7 @@ def set_status(
     organization: Organization = Depends(get_organization), user: User = Depends(get_editor),
 ):
     campaign = _find(db, organization, campaign_id)
-    service.log(db, organization.id, user, "campaign.status_changed", "campaign", campaign.id, {"from": service.value(campaign.status), "to": data.status})
+    log(db, organization.id, user, "campaign.status_changed", "campaign", campaign.id, {"from": service.value(campaign.status), "to": data.status})
     campaign.status = data.status
     db.commit()
     return Response(status_code=204)
@@ -56,7 +57,7 @@ def delete_campaign(
     campaign_id: str, db: Session = Depends(get_db), organization: Organization = Depends(get_organization), user: User = Depends(get_editor),
 ):
     campaign = _find(db, organization, campaign_id)
-    service.log(db, organization.id, user, "campaign.deleted", "campaign", campaign.id, {"name": campaign.name})
+    log(db, organization.id, user, "campaign.deleted", "campaign", campaign.id, {"name": campaign.name})
     db.delete(campaign)
     db.commit()
     return Response(status_code=204)

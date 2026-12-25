@@ -95,3 +95,7 @@ function build(id: ReportId, range: DateRange): Report {
 
 export const getReport = ({ id, range }: { id: ReportId; range: DateRange }) =>
   request<Report>({ path: `/reports/${id}?range=${range}`, mock: () => build(id, range) });
+
+/** Adds the download to the company's audit log. A failure doesn't take the file away from the person. */
+export const noteExport = (report: Report, format: "csv" | "json") =>
+  request<void>({ path: `/reports/${report.id}/exported`, method: "POST", body: { format, rows: report.rows.length }, mock: () => undefined }).catch(() => undefined);

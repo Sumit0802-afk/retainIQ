@@ -1,6 +1,6 @@
 # API
 
-FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response uses camelCase keys that match `frontend/src/types/index.ts`. Interactive docs are at http://localhost:8000/docs while the API runs.
+FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response uses camelCase keys that match `frontend/src/types/index.ts`. Interactive docs are at http://localhost:8000/docs while the API runs. They are off when `APP_ENV=production`.
 
 ## Endpoints
 
@@ -23,6 +23,7 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 | `POST /auth/password` | Changes the password and signs out other devices | Settings, Security |
 | `GET /auth/sessions`, `DELETE /auth/sessions/{id}`, `POST /auth/sessions/end-others` | Signed-in devices, and signing them out | Settings, Security |
 | `GET /auth/activity` | The last 20 sign-ins and failed tries | Settings, Security |
+| `GET /auth/audit` | The company's security log. Admins only | Admins |
 | `POST /auth/two-factor/setup`, `/enable`, `/disable` | Turns two-step login on or off | Settings, Security |
 | `POST /auth/phone/code`, `/auth/phone/verify` | Confirms the mobile number by text message | Settings, Security |
 | `GET, PATCH /auth/me` | The signed-in user and their company, or a new name and phone | Every page, Settings |
@@ -45,6 +46,7 @@ FastAPI, in `backend/app`. Every path starts with `/api/v1`, and every response 
 | `GET, PATCH, DELETE /campaigns/{id}` | One campaign, a status change, or deletion | Campaign page |
 | `POST /offers` | Records an offer for one customer | Make an offer |
 | `GET /reports/{id}?range=` | `analytics`, `churn`, `ltv` or `revenue` report | Reports |
+| `POST /reports/{id}/exported` | Records in the security log that a report was downloaded | Reports |
 | `GET /models` | Deployed churn and LTV models. Empty until one is trained | Model Monitor |
 | `GET /imports` | What the company has added, where its scores come from, and how the last training went | Import data |
 | `POST /imports/{kind}/preview` | Checks a CSV file and saves nothing. `kind` is `customers`, `usage`, `payments` or `tickets` | Import data |
@@ -60,9 +62,9 @@ Every endpoint needs a login, except `/health`, `/health/database` and the `/aut
 
 ## Login and companies
 
-- **One company each:** a user belongs to one organization. The API takes the organization from the signed-in user, never from the request, so nobody can ask for another company's data. Another company's customer or campaign gets a 404.
-- **Passwords** are stored as scrypt hashes with a random salt, never as text.
-- **Sessions:** the browser gets a random token in an HttpOnly cookie, which JavaScript can't read. `user_sessions` stores only the token's hash. A session ends after `IDLE_MINUTES` (60) without use, or `SHORT_SESSION_HOURS` (12). With "Keep me signed in" it lasts `SESSION_DAYS` (7) instead. Signing out deletes it.
+- **One company each:** a user belongs to one organization. The API takes the organization from the signed-in user, never from the request, so nobody can ask for another company's data. PostgreSQL checks it a second time (`docs/security.md`). Another company's customer or campaign gets a 404.
+- **Passwords** are stored as Argon2id hashes with a random salt, never as text. Older scrypt hashes still work, and change to Argon2id at the next sign-in.
+- **Sessions:** the browser gets a random token in an HttpOnly cookie, which JavaScript can't read. `user_sessions` stores only the token's hash. A session ends after `IDLE_MINUTES` (60) without use, or `SHORT_SESSION_HOURS` (12). With "Keep me signed in" it lasts `SESSION_DAYS` (7) instead. Signing out deletes it. The token changes every 30 minutes, and using an old copy of it ends the session.
 - **Other websites** can't act for a signed-in user: the cookie is SameSite=Lax, and a change from an address outside `CORS_ORIGINS` is refused.
 - **Codes** have six digits, work once, last 10 minutes, and stop after 5 wrong tries. Only their hashes are stored. A person can ask for one a minute and 6 an hour.
 - **Second step:** a correct password is followed by an emailed code, or a code from the authenticator app if two-step login is on. Demo addresses such as `demo@retainiq.example` have no inbox, so they skip it. `LOGIN_EMAIL_CODE=false` in `.env` turns the emailed code off.

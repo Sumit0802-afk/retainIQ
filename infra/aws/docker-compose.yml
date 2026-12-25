@@ -1,10 +1,21 @@
 # Everything RetainIQ needs, on one server. setup.sh writes the .env file next to this one.
 name: retainiq
 
+# No container gets more rights than it needs, or can gain any.
+x-locked: &locked
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  pids_limit: 300
+
 services:
   database:
     image: postgres:16
-    restart: unless-stopped
+    <<: *locked
+    # What PostgreSQL's start-up needs to prepare its own folder and leave the root user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    # Only the API can reach it. This network has no way in or out.
+    networks: [private]
     environment:
       POSTGRES_USER: retainiq
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run setup.sh first}
@@ -19,7 +30,11 @@ services:
 
   api:
     build: ../../backend
-    restart: unless-stopped
+    <<: *locked
+    read_only: true
+    tmpfs: [/tmp]
+    # The second network is for email and the AI.
+    networks: [private, web]
     depends_on:
       database:
         condition: service_healthy
@@ -28,12 +43,15 @@ services:
 
   website:
     build: ../../frontend
-    restart: unless-stopped
+    <<: *locked
+    networks: [web]
 
   # The only part that the internet can reach. It gets the HTTPS certificate by itself and renews it.
   entrance:
     image: caddy:2-alpine
-    restart: unless-stopped
+    <<: *locked
+    cap_add: [NET_BIND_SERVICE]
+    networks: [web]
     environment:
       DOMAIN: ${DOMAIN:?Run setup.sh first}
     ports:
@@ -42,6 +60,11 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - certificates:/data
+
+networks:
+  private:
+    internal: true
+  web:
 
 volumes:
   database:

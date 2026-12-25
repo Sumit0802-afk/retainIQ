@@ -64,6 +64,11 @@ class Report(CamelModel):
     rows: list[dict[str, str | float]]
 
 
+class ExportNote(CamelModel):
+    format: Literal["csv", "json"]
+    rows: int = Field(ge=0, le=1_000_000)
+
+
 class AppNotification(CamelModel):
     id: str
     title: str

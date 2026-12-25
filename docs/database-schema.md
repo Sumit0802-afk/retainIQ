@@ -38,6 +38,9 @@ PostgreSQL 16. Models are in `backend/app/models`, and migrations are in `backen
 - Holdout customers can't be marked as contacted.
 - Money is stored as exact decimals in INR, never as floating point.
 
+- Requests run as the role `retainiq_app`, which sees only the rows of the signed-in person's company. `docs/security.md` explains it.
+- That role can add to `audit_logs`, but can't change or delete what is there.
+
 ## Choices to know about
 
 - Deleting an organization deletes all its data. Deleting a user keeps their campaigns and audit entries.

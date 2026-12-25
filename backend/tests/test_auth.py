@@ -76,7 +76,7 @@ def test_login_and_logout(api, db):
     account = response.json()["account"]
     assert account["user"]["name"] == "Asha Rao" and account["organization"]["name"] == "Acme"
     assert account["user"]["role"] == "admin" and account["hasData"] is False
-    assert PASSWORD not in response.text and "scrypt" not in response.text
+    assert PASSWORD not in response.text and "argon2" not in response.text
     cookie = response.headers["set-cookie"].lower()
     assert "httponly" in cookie and "samesite=lax" in cookie
     token = browser.cookies[SESSION_COOKIE]

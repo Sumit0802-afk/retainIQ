@@ -28,6 +28,14 @@ dist/
 .env.*
 !.env.example
 frontend/.env.local
+*.pem
+*.key
+*.p12
+
+# Database copies
+*.dump
+*.sql.gz
+backups/
 
 # IDE / OS
 .vscode/

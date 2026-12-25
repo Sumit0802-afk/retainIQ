@@ -6,20 +6,25 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.core.config import settings
 from app.core.security import (
-    hash_password, hash_token, matching_totp_step, new_token, password_problems, verify_password,
+    hash_password, hash_token, matching_totp_step, needs_new_hash, new_token, password_problems, verify_password,
 )
 from app.models import Customer, LoginEvent, Organization, PasswordHistory, User, UserSession
 from app.models.enums import UserRole
+from app.services import audit
 
 DEFAULT_COUNTRY_CODE = "+91"
 REMEMBERED_PASSWORDS = 5
 UNVERIFIED_LIFETIME = timedelta(hours=24)
 TWO_FACTOR_MINUTES = 10
+# Pages load several things at once, and an upload can take minutes. Requests that left with the earlier token still count for this long.
+OLD_TOKEN_WORKS = timedelta(minutes=5)
+MAX_WRONG_PASSWORDS = 50
 
 
 def now() -> datetime:
@@ -80,7 +85,21 @@ def check_login(session: Session, identifier: str, password: str) -> tuple[User 
         # Always check a password, so the reply time doesn't show which accounts exist.
         verify_password(password, None)
     user = next((p for p in people if verify_password(password, p.password_hash) and p.is_active), None)
+    if user is not None and needs_new_hash(user.password_hash):
+        # Now is the only moment the password is known, so an older hash is replaced here.
+        user.password_hash = hash_password(password)
     return user, people
+
+
+def is_under_attack(session: Session, people: list[User]) -> bool:
+    """Too many wrong passwords in 15 minutes. Read from the database, so a restart of the API doesn't give a fresh start."""
+    if not people:
+        return False
+    counts = session.execute(
+        select(func.count()).where(LoginEvent.user_id.in_([p.id for p in people]), LoginEvent.succeeded.is_(False), LoginEvent.method == "password", LoginEvent.created_at > now() - timedelta(minutes=15))
+        .group_by(LoginEvent.user_id)
+    )
+    return any(count >= MAX_WRONG_PASSWORDS for (count,) in counts)
 
 
 # Creating accounts
@@ -139,11 +158,11 @@ def was_used_before(session: Session, user: User, password: str) -> bool:
     return any(verify_password(password, stored) for stored in {user.password_hash, *earlier} if stored)
 
 
-def set_password(session: Session, user: User, password: str) -> None:
-    """Also signs the user out everywhere, in case someone else knew the old password."""
+def set_password(session: Session, user: User, password: str, keep_token: str | None = None) -> None:
+    """Also signs the user out everywhere else, in case someone knew the old password."""
     user.password_hash = hash_password(password)
     session.add(PasswordHistory(user_id=user.id, password_hash=user.password_hash))
-    end_all_sessions(session, user)
+    end_all_sessions(session, user, keep_token)
 
 
 # Sessions
@@ -163,10 +182,43 @@ def start_session(session: Session, user: User, visitor: Visitor | None = None, 
 
 
 def find_session(session: Session, token: str) -> UserSession | None:
-    row = session.scalar(select(UserSession).where(UserSession.token_hash == hash_token(token), UserSession.expires_at > now()))
+    row = session.scalar(select(UserSession).where(_has_token(token), UserSession.expires_at > now()))
     if row is None or (not row.remember and row.last_seen_at < now() - timedelta(minutes=settings.idle_minutes)):
         return None
+    if row.token_hash == hash_token(token):
+        if row.previous_token_hash and row.confirmed_at is None:
+            row.confirmed_at = now()
+            session.commit()
+    elif row.confirmed_at and row.confirmed_at < now() - OLD_TOKEN_WORKS:
+        # The browser has moved on to a newer token, so whoever sends this one has a copy. Nobody can tell who is who, so both are signed out.
+        user = session.get_one(User, row.user_id)
+        audit.record(session, user.organization_id, user, "session.copied_token_used", "session", row.id)
+        session.delete(row)
+        session.commit()
+        return None
     return row
+
+
+def _has_token(token: str):
+    hashed = hash_token(token)
+    return or_(UserSession.token_hash == hashed, UserSession.previous_token_hash == hashed)
+
+
+def renew_token(session: Session, token: str) -> tuple[str, int | None] | None:
+    """Gives the browser a new token when its own is old. Returns it with the cookie's lifetime, or None when nothing changes."""
+    old = now() - timedelta(minutes=settings.session_rotate_minutes)
+    row = session.scalar(select(UserSession).where(_has_token(token)))
+    if row is None or row.rotated_at > old or (row.confirmed_at and row.token_hash != hash_token(token)):
+        return None
+    # Of several requests at once, only the first one renews. The others see its result here.
+    session.refresh(row, with_for_update=True)
+    if row.rotated_at > old:
+        session.commit()
+        return None
+    fresh = new_token()
+    row.previous_token_hash, row.token_hash, row.rotated_at, row.confirmed_at = hash_token(token), hash_token(fresh), now(), None
+    session.commit()
+    return fresh, int((row.expires_at - now()).total_seconds()) if row.remember else None
 
 
 def user_for_token(session: Session, token: str, *, needs_two_factor: bool = False) -> User | None:
@@ -181,12 +233,14 @@ def user_for_token(session: Session, token: str, *, needs_two_factor: bool = Fal
 
 
 def end_session(session: Session, token: str) -> None:
-    session.execute(delete(UserSession).where(UserSession.token_hash == hash_token(token)))
+    session.execute(delete(UserSession).where(_has_token(token)))
 
 
 def end_all_sessions(session: Session, user: User, keep_token: str | None = None) -> None:
     query = delete(UserSession).where(UserSession.user_id == user.id)
-    session.execute(query.where(UserSession.token_hash != hash_token(keep_token)) if keep_token else query)
+    # A comparison with an empty earlier token has no answer in SQL, so the session is looked up first.
+    kept = session.scalar(select(UserSession.id).where(_has_token(keep_token))) if keep_token else None
+    session.execute(query.where(UserSession.id != kept) if kept else query)
     session.flush()
 
 
@@ -202,6 +256,7 @@ def record_login(session: Session, user: User, visitor: Visitor, method: str, su
         elif session.scalar(good) and not session.scalar(good.where(LoginEvent.device == visitor.device)):
             warning = "new_device"
     session.add(LoginEvent(user_id=user.id, succeeded=succeeded, method=method, device=visitor.device, ip_address=visitor.ip_address, warning=warning, created_at=now()))
+    audit.record(session, user.organization_id, user, "login.succeeded" if succeeded else "login.failed", "user", user.id, {"method": method, "warning": warning}, visitor)
     session.flush()
     return warning
 
@@ -217,6 +272,8 @@ def check_two_factor(session: Session, user: User, code: str) -> bool:
         if step is None or (user.totp_last_step is not None and step <= user.totp_last_step):
             return False
         user.totp_last_step = step
+        # Saves it again, so a secret from before DATA_ENCRYPTION_KEY was set becomes encrypted.
+        flag_modified(user, "totp_secret")
         return True
     hashed = hash_token(code)
     if hashed not in user.recovery_codes:
